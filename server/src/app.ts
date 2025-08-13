@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
-import { DatabaseConnection } from './config/database';
-import { MongoTextRepository } from './repositories/MongoTextRepository';
+import { PrismaConnection } from './config/prisma';
+import { PrismaTextRepository } from './repositories/PrismaTextRepository';
 import { TextService } from './services/TextService';
 import { createTextRoutes } from './routes/textRoutes';
 import { AppConfig } from './types/config';
@@ -37,7 +37,8 @@ export class App {
   }
 
   private initializeServices(): void {
-    const textRepository = new MongoTextRepository();
+    const prismaConnection = PrismaConnection.getInstance();
+    const textRepository = new PrismaTextRepository(prismaConnection.getClient());
     this.textService = new TextService(textRepository);
   }
 
@@ -77,14 +78,14 @@ export class App {
   public async start(): Promise<void> {
     try {
       // Connect to database
-      const dbConnection = DatabaseConnection.getInstance();
-      await dbConnection.connect(this.config.database);
+      const prismaConnection = PrismaConnection.getInstance();
+      await prismaConnection.connect();
 
       // Start server
       this.app.listen(this.config.server.port, () => {
         console.log(`Server running on port ${this.config.server.port}`);
         console.log(`Environment: ${this.config.nodeEnv}`);
-        console.log(`Database: ${this.config.database.dbName}`);
+        console.log(`Database: PostgreSQL via Prisma`);
       });
     } catch (error) {
       console.error('Failed to start server:', error);
@@ -94,8 +95,8 @@ export class App {
 
   public async stop(): Promise<void> {
     try {
-      const dbConnection = DatabaseConnection.getInstance();
-      await dbConnection.disconnect();
+      const prismaConnection = PrismaConnection.getInstance();
+      await prismaConnection.disconnect();
       console.log('Server stopped gracefully');
     } catch (error) {
       console.error('Error stopping server:', error);

@@ -8,10 +8,10 @@ function App() {
   const {
     state,
     startGame,
-    makeGuess,
+    makeSelection,
     resetGame,
-    currentPair,
-    finishGame,
+    getAccuracy,
+    isLoading,
   } = useGameState();
 
   // Render the appropriate screen based on game state
@@ -26,8 +26,9 @@ function App() {
       return (
         <ResultsScreen
           score={state.score}
-          totalPairs={state.totalPairs}
+          totalRounds={state.totalRounds}
           userSelections={state.userSelections}
+          accuracy={getAccuracy()}
           onPlayAgain={resetGame}
         />
       );
@@ -36,12 +37,13 @@ function App() {
     // Otherwise, show game screen
     return (
       <GameScreen
-        currentPair={currentPair}
-        currentIndex={state.currentPairIndex}
-        totalPairs={state.totalPairs}
+        aiText={state.currentAIText}
+        humanText={state.currentHumanText}
+        currentRound={state.currentRound}
+        totalRounds={state.totalRounds}
         score={state.score}
-        onMakeGuess={makeGuess}
-        onFinish={finishGame}
+        onMakeSelection={makeSelection}
+        isLoading={isLoading}
       />
     );
   };

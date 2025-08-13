@@ -6,19 +6,19 @@ import { UserSelection } from '../../types';
 
 interface ResultsScreenProps {
   score: number;
-  totalPairs: number;
+  totalRounds: number;
   userSelections: UserSelection[];
+  accuracy: number;
   onPlayAgain: () => void;
 }
 
 const ResultsScreen: React.FC<ResultsScreenProps> = ({
   score,
-  totalPairs,
+  totalRounds,
   userSelections,
+  accuracy,
   onPlayAgain,
 }) => {
-  // Calculate accuracy percentage
-  const accuracy = totalPairs > 0 ? Math.round((score / totalPairs) * 100) : 0;
   
   // Determine performance message based on accuracy
   const getPerformanceMessage = () => {
@@ -54,7 +54,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
           
           <div className="text-center mb-8">
             <div className="text-4xl font-bold text-gray-900 mb-2">
-              {score} / {totalPairs}
+              {score} / {totalRounds}
             </div>
             <p className="text-gray-600">
               Correct answers

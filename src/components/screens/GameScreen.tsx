@@ -1,68 +1,73 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Container from '../common/Container';
 import Header from '../layout/Header';
 import ScoreDisplay from '../game/ScoreDisplay';
 import TextOption from '../game/TextOption';
 import FeedbackMessage from '../game/FeedbackMessage';
-import Button from '../common/Button';
-import { TextPair } from '../../types';
+import { TextEntry } from '../../types';
 
 interface GameScreenProps {
-  currentPair: TextPair | undefined;
-  currentIndex: number;
-  totalPairs: number;
+  aiText: TextEntry | null;
+  humanText: TextEntry | null;
+  currentRound: number;
+  totalRounds: number;
   score: number;
-  onMakeGuess: (selectedAI: boolean) => boolean;
-  onFinish: () => void;
+  onMakeSelection: (selectedText: string, isAI: boolean) => Promise<void>;
+  isLoading: boolean;
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({
-  currentPair,
-  currentIndex,
-  totalPairs,
+  aiText,
+  humanText,
+  currentRound,
+  totalRounds,
   score,
-  onMakeGuess,
-  onFinish,
+  onMakeSelection,
+  isLoading,
 }) => {
   const [showFeedback, setShowFeedback] = useState(false);
-  const [showFeedbackMessage, setShowFeedbackMessage] = useState(false); // NEW STATE
+  const [showFeedbackMessage, setShowFeedbackMessage] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [aiOnLeft, setAiOnLeft] = useState(false);
-  const [pendingSelection, setPendingSelection] = useState<'left' | 'right' | null>(null);
-
-  const latestIndexRef = useRef(currentIndex);
-  useEffect(() => {
-    latestIndexRef.current = currentIndex;
-  }, [currentIndex]);
 
   useEffect(() => {
     setAiOnLeft(Math.random() < 0.5);
-  }, [currentPair]);
+  }, [aiText, humanText]);
 
-  const handleSelection = (position: 'left' | 'right') => {
-    if (showFeedback || !currentPair) return;
+  const handleSelection = async (position: 'left' | 'right') => {
+    if (showFeedback || !aiText || !humanText || isLoading) return;
 
-    // Use a local variable to capture the selection
+    const selectedText = position === 'left' 
+      ? (aiOnLeft ? aiText.content : humanText.content)
+      : (aiOnLeft ? humanText.content : aiText.content);
+    
     const selectedAI = (position === 'left' && aiOnLeft) || (position === 'right' && !aiOnLeft);
 
     setIsCorrect(selectedAI);
-    setFeedbackMessage(selectedAI ? 'Correct' : 'Incorrect');
+    setFeedbackMessage(selectedAI ? 'Correct! That was AI-generated.' : 'Incorrect! That was human-written.');
     setShowFeedback(true);
     setShowFeedbackMessage(true);
 
-    setTimeout(() => {
+    setTimeout(async () => {
       setShowFeedbackMessage(false);
       setShowFeedback(false);
 
-      // Now advance the game by calling onMakeGuess with the captured value
-      onMakeGuess(selectedAI);
-    }, 900);
+      // Make the selection
+      await onMakeSelection(selectedText, selectedAI);
+    }, 1500);
   };
 
-  if (!currentPair) return null;
-
-  const gameFinished = currentIndex === totalPairs - 1;
+  if (!aiText || !humanText) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading texts...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -71,8 +76,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
       <Container>
         <ScoreDisplay
           score={score}
-          total={totalPairs}
-          current={currentIndex + 1}
+          total={totalRounds}
+          current={currentRound}
         />
 
         {/* Reserve space for feedback message */}
@@ -89,41 +94,33 @@ const GameScreen: React.FC<GameScreenProps> = ({
           Which text was written by AI?
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-          <TextOption
-            text={aiOnLeft ? currentPair.aiText : currentPair.humanText}
-            isAI={aiOnLeft}
-            position="left"
-            onSelect={() => handleSelection('left')}
-            disabled={showFeedback || gameFinished}
-          />
-          <TextOption
-            text={aiOnLeft ? currentPair.humanText : currentPair.aiText}
-            isAI={!aiOnLeft}
-            position="right"
-            onSelect={() => handleSelection('right')}
-            disabled={showFeedback || gameFinished}
-          />
-        </div>
-
-        {/* Hide category and extra space when game is finished */}
-        {!gameFinished && (
-          <>
-            <div className="mt-8 text-center text-gray-600">
-              <p>Category: {currentPair.category}</p>
-            </div>
-            <div className="mb-8" />
-          </>
-        )}
-
-        {/* Show See Results button after last question is answered */}
-        {gameFinished && (
-          <div className="mt-8 text-center">
-            <Button onClick={onFinish} variant="primary">
-              See Results
-            </Button>
+        {isLoading ? (
+          <div className="text-center py-8">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading next round...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <TextOption
+              text={aiOnLeft ? aiText.content : humanText.content}
+              isAI={aiOnLeft}
+              position="left"
+              onSelect={() => handleSelection('left')}
+              disabled={showFeedback}
+            />
+            <TextOption
+              text={aiOnLeft ? humanText.content : aiText.content}
+              isAI={!aiOnLeft}
+              position="right"
+              onSelect={() => handleSelection('right')}
+              disabled={showFeedback}
+            />
           </div>
         )}
+
+        <div className="text-center text-gray-500 mt-4">
+          Round {currentRound} of {totalRounds}
+        </div>
       </Container>
     </div>
   );

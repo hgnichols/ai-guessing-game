@@ -1,4 +1,4 @@
-import { TextEntry, TextPair, CreateTextEntryDto, CreateTextPairDto, UpdateTextEntryDto, TextEntryFilter } from '../../types/text';
+import { TextEntry, CreateTextEntryDto, UpdateTextEntryDto, TextEntryFilter } from '../../types/text';
 
 export interface ITextRepository {
   // Text Entry operations
@@ -8,14 +8,8 @@ export interface ITextRepository {
   updateTextEntry(id: string, data: UpdateTextEntryDto): Promise<TextEntry | null>;
   deleteTextEntry(id: string): Promise<boolean>;
 
-  // Text Pair operations
-  createTextPair(data: CreateTextPairDto): Promise<TextPair>;
-  getTextPairById(id: string): Promise<TextPair | null>;
-  getAllTextPairs(filter?: { category?: string; limit?: number; offset?: number }): Promise<TextPair[]>;
-  deleteTextPair(id: string): Promise<boolean>;
-
   // Utility operations
-  getRandomTextPairs(count: number, category?: string): Promise<TextPair[]>;
-  getTextEntriesByCategory(category: string): Promise<TextEntry[]>;
+  getRandomTextEntries(count: number, isAI: boolean): Promise<TextEntry[]>;
+  getRandomTextEntry(isAI: boolean): Promise<TextEntry | null>;
   countTextEntries(filter?: TextEntryFilter): Promise<number>;
 }

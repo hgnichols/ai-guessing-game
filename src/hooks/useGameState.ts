@@ -1,111 +1,117 @@
 import { useState, useCallback } from 'react';
-import { GameState, UserSelection, TextPair } from '../types';
-import { textPairs } from '../data/textPairs';
+import { GameState, UserSelection, GameData } from '../types';
+
+const initialState: GameState = {
+  currentRound: 0,
+  score: 0,
+  totalRounds: 10,
+  gameStarted: false,
+  gameFinished: false,
+  userSelections: [],
+  currentAIText: null,
+  currentHumanText: null,
+};
 
 export const useGameState = () => {
-  const [state, setState] = useState<GameState>({
-    currentPairIndex: 0,
-    score: 0,
-    totalPairs: textPairs.length,
-    gameStarted: false,
-    gameFinished: false,
-    userSelections: [],
-  });
+  const [state, setState] = useState<GameState>(initialState);
+  const [isLoading, setIsLoading] = useState(false);
 
-  // Shuffle the text pairs when the game starts
-  const [shuffledPairs, setShuffledPairs] = useState<TextPair[]>([]);
-
-  // Shuffle the array using Fisher-Yates algorithm
-  const shuffleArray = useCallback((array: TextPair[]): TextPair[] => {
-    const newArray = [...array];
-    for (let i = newArray.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+  const fetchGameData = useCallback(async (): Promise<GameData | null> => {
+    try {
+      const response = await fetch('http://localhost:3001/api/text/game/random-texts');
+      if (!response.ok) {
+        throw new Error('Failed to fetch game data');
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching game data:', error);
+      return null;
     }
-    return newArray;
   }, []);
 
-  // Start the game
-  const startGame = useCallback(() => {
-    const shuffled = shuffleArray(textPairs);
-    setShuffledPairs(shuffled);
+  const startGame = useCallback(async () => {
+    setIsLoading(true);
+    const gameData = await fetchGameData();
+    
+    if (!gameData || !gameData.aiText || !gameData.humanText) {
+      console.error('Failed to load game data');
+      setIsLoading(false);
+      return;
+    }
+
     setState({
-      currentPairIndex: 0,
+      currentRound: 1,
       score: 0,
-      totalPairs: shuffled.length,
+      totalRounds: 10,
       gameStarted: true,
       gameFinished: false,
       userSelections: [],
+      currentAIText: gameData.aiText,
+      currentHumanText: gameData.humanText,
     });
-  }, [shuffleArray]);
+    setIsLoading(false);
+  }, [fetchGameData]);
 
-  // Make a guess
-  const makeGuess = useCallback((selectedAI: boolean): boolean => {
-    if (state.gameFinished || !state.gameStarted) return false;
+  const makeSelection = useCallback(async (selectedText: string, isAI: boolean) => {
+    if (!state.currentAIText || !state.currentHumanText) return;
 
-    const currentPair = shuffledPairs[state.currentPairIndex];
-    // In a real implementation, we'd compare with the actual value
-    // Here we're just assuming the first text is always AI for simplicity
-    const isCorrect = selectedAI === true;
-    
+    const wasCorrect = (selectedText === state.currentAIText.content && isAI) || 
+                      (selectedText === state.currentHumanText.content && !isAI);
+
+    const newSelection: UserSelection = {
+      round: state.currentRound,
+      selectedText,
+      selectedAI: isAI,
+      wasCorrect,
+      aiText: state.currentAIText.content,
+      humanText: state.currentHumanText.content,
+    };
+
     setState(prev => {
-      const newScore = isCorrect ? prev.score + 1 : prev.score;
-      const newSelections: UserSelection[] = [
-        ...prev.userSelections,
-        {
-          pairId: currentPair.id,
-          selectedAI,
-          wasCorrect: isCorrect,
-        },
-      ];
-      
-      const isLastPair = prev.currentPairIndex === prev.totalPairs - 1;
+      const newScore = wasCorrect ? prev.score + 1 : prev.score;
+      const isLastRound = prev.currentRound >= prev.totalRounds;
       
       return {
         ...prev,
         score: newScore,
-        userSelections: newSelections,
-        currentPairIndex: isLastPair ? prev.currentPairIndex : prev.currentPairIndex + 1,
-        gameFinished: isLastPair,
+        userSelections: [...prev.userSelections, newSelection],
+        gameFinished: isLastRound,
       };
     });
-    
-    return isCorrect;
-  }, [state.currentPairIndex, state.gameFinished, state.gameStarted, shuffledPairs]);
 
-  // Reset the game
+    // If not the last round, fetch new texts for the next round
+    if (state.currentRound < state.totalRounds) {
+      setIsLoading(true);
+      const gameData = await fetchGameData();
+      
+      if (gameData && gameData.aiText && gameData.humanText) {
+        setState(prev => ({
+          ...prev,
+          currentRound: prev.currentRound + 1,
+          currentAIText: gameData.aiText,
+          currentHumanText: gameData.humanText,
+        }));
+      }
+      setIsLoading(false);
+    }
+  }, [state.currentRound, state.totalRounds, state.currentAIText, state.currentHumanText, fetchGameData]);
+
   const resetGame = useCallback(() => {
-    setState({
-      currentPairIndex: 0,
-      score: 0,
-      totalPairs: textPairs.length,
-      gameStarted: false,
-      gameFinished: false,
-      userSelections: [],
-    });
-    setShuffledPairs([]);
+    setState(initialState);
   }, []);
 
-  // Get the current accuracy percentage
-  const getAccuracy = useCallback((): number => {
+  const getAccuracy = useCallback(() => {
     if (state.userSelections.length === 0) return 0;
     const correctSelections = state.userSelections.filter(selection => selection.wasCorrect).length;
     return Math.round((correctSelections / state.userSelections.length) * 100);
   }, [state.userSelections]);
 
-  // Finish the game
-  const finishGame = () => {
-    setState(prev => ({ ...prev, gameFinished: true }));
-  };
-
-  const currentPair = shuffledPairs[state.currentPairIndex];
-
   return {
     state,
     startGame,
-    makeGuess,
+    makeSelection,
     resetGame,
-    currentPair,
-    finishGame,
+    getAccuracy,
+    isLoading,
   };
 };

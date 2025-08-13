@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { TextService } from '../services/TextService';
-import { CreateTextEntryDto, CreateTextPairDto, UpdateTextEntryDto, TextEntryFilter } from '../types/text';
+import { CreateTextEntryDto, UpdateTextEntryDto, TextEntryFilter } from '../types/text';
 
 export function createTextRoutes(textService: TextService): Router {
   const router = Router();
@@ -37,10 +37,6 @@ export function createTextRoutes(textService: TextService): Router {
       
       if (req.query.isAI !== undefined) {
         filter.isAI = req.query.isAI === 'true';
-      }
-      
-      if (req.query.category) {
-        filter.category = req.query.category as string;
       }
       
       if (req.query.limit) {
@@ -89,89 +85,30 @@ export function createTextRoutes(textService: TextService): Router {
     }
   });
 
-  // Text Pair routes
-  router.post('/pairs', async (req: Request, res: Response) => {
-    try {
-      const data: CreateTextPairDto = req.body;
-      const textPair = await textService.createTextPair(data);
-      res.status(201).json(textPair);
-    } catch (error) {
-      res.status(400).json({ error: (error as Error).message });
-    }
-  });
-
-  router.get('/pairs/:id', async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-      const textPair = await textService.getTextPairById(id);
-      
-      if (!textPair) {
-        return res.status(404).json({ error: 'Text pair not found' });
-      }
-      
-      return res.json(textPair);
-    } catch (error) {
-      return res.status(500).json({ error: (error as Error).message });
-    }
-  });
-
-  router.get('/pairs', async (req: Request, res: Response) => {
-    try {
-      const filter: { category?: string; limit?: number; offset?: number } = {};
-      
-      if (req.query.category) {
-        filter.category = req.query.category as string;
-      }
-      
-      if (req.query.limit) {
-        filter.limit = parseInt(req.query.limit as string);
-      }
-      
-      if (req.query.offset) {
-        filter.offset = parseInt(req.query.offset as string);
-      }
-
-      const textPairs = await textService.getAllTextPairs(filter);
-      res.json(textPairs);
-    } catch (error) {
-      res.status(500).json({ error: (error as Error).message });
-    }
-  });
-
-  router.delete('/pairs/:id', async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-      const deleted = await textService.deleteTextPair(id);
-      
-      if (!deleted) {
-        return res.status(404).json({ error: 'Text pair not found' });
-      }
-      
-      return res.status(204).send();
-    } catch (error) {
-      return res.status(500).json({ error: (error as Error).message });
-    }
-  });
-
   // Game-specific routes
-  router.get('/game/random-pairs', async (req: Request, res: Response) => {
+  router.get('/game/random-texts', async (_req: Request, res: Response) => {
     try {
-      const count = parseInt(req.query.count as string) || 10;
-      const category = req.query.category as string;
-      
-      const gameData = await textService.getGameData(count, category);
+      const gameData = await textService.getGameData();
       res.json(gameData);
     } catch (error) {
       res.status(400).json({ error: (error as Error).message });
     }
   });
 
-  router.get('/categories', async (_req: Request, res: Response) => {
+  router.get('/random/:type', async (req: Request, res: Response) => {
     try {
-      const categories = await textService.getCategories();
-      res.json(categories);
+      const { type } = req.params;
+      const count = parseInt(req.query.count as string) || 1;
+      
+      if (type !== 'ai' && type !== 'human') {
+        return res.status(400).json({ error: 'Type must be "ai" or "human"' });
+      }
+      
+      const isAI = type === 'ai';
+      const textEntries = await textService.getRandomTextEntries(count, isAI);
+      return res.json(textEntries);
     } catch (error) {
-      res.status(500).json({ error: (error as Error).message });
+      return res.status(400).json({ error: (error as Error).message });
     }
   });
 

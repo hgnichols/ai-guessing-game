@@ -1,26 +1,40 @@
-// Text pair data structure
-export interface TextPair {
-  id: number;
-  aiText: string;
-  humanText: string;
-  category?: string;
+// Text entry data structure
+export interface TextEntry {
+  id: string;
+  content: string;
+  isAI: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+// Game data from backend
+export interface GameData {
+  aiText: TextEntry | null;
+  humanText: TextEntry | null;
+  totalAITexts: number;
+  totalHumanTexts: number;
 }
 
 // Game state interface
 export interface GameState {
-  currentPairIndex: number;
+  currentRound: number;
   score: number;
-  totalPairs: number;
+  totalRounds: number;
   gameStarted: boolean;
   gameFinished: boolean;
   userSelections: UserSelection[];
+  currentAIText: TextEntry | null;
+  currentHumanText: TextEntry | null;
 }
 
 // User selection tracking
 export interface UserSelection {
-  pairId: number;
+  round: number;
+  selectedText: string; // the text content that was selected
   selectedAI: boolean; // true if user selected the AI option
   wasCorrect: boolean;
+  aiText: string;
+  humanText: string;
 }
 
 // Props for TextOption component
