@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { TextOptionProps } from '../../types';
 import Card from '../common/Card';
 
@@ -9,30 +9,18 @@ const TextOption: React.FC<TextOptionProps> = ({
   onSelect,
   disabled,
 }) => {
-  const [clicked, setClicked] = useState(false);
-  
+  // Simple click handler without delays or state
   const handleClick = () => {
     if (disabled) return;
-    
-    // Visual feedback - show clicked state
-    setClicked(true);
-    
-    // Delay calling onSelect until after the visual feedback animation
-    setTimeout(() => {
-      // Call the onSelect handler after showing visual feedback
-      onSelect(isAI);
-      
-      // Reset clicked state
-      setClicked(false);
-    }, 500); // Longer delay to ensure visual feedback is noticeable
+    onSelect(isAI);
   };
   
   return (
     <Card
       onClick={handleClick}
       disabled={disabled}
-      className={`h-full flex flex-col transition-all duration-200 ${
-        clicked ? 'bg-primary-50 scale-95 ring-2 ring-primary-500' : ''
+      className={`h-full flex flex-col hover:shadow-lg ${
+        disabled ? 'opacity-70' : 'hover:bg-gray-50'
       }`}
     >
       <div className="mb-4">
@@ -47,7 +35,9 @@ const TextOption: React.FC<TextOptionProps> = ({
         </p>
       </div>
       
-      {/* No button needed since the entire card is clickable */}
+      <div className="mt-4 pt-4 border-t border-gray-100">
+        {/* No status text here */}
+      </div>
     </Card>
   );
 };

@@ -93,12 +93,19 @@ export const useGameState = () => {
     return Math.round((correctSelections / state.userSelections.length) * 100);
   }, [state.userSelections]);
 
+  // Finish the game
+  const finishGame = () => {
+    setState(prev => ({ ...prev, gameFinished: true }));
+  };
+
+  const currentPair = shuffledPairs[state.currentPairIndex];
+
   return {
     state,
     startGame,
     makeGuess,
     resetGame,
-    getAccuracy,
-    currentPair: shuffledPairs[state.currentPairIndex],
+    currentPair,
+    finishGame,
   };
 };

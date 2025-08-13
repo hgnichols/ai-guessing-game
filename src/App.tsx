@@ -11,6 +11,7 @@ function App() {
     makeGuess,
     resetGame,
     currentPair,
+    finishGame,
   } = useGameState();
 
   // Render the appropriate screen based on game state
@@ -40,10 +41,7 @@ function App() {
         totalPairs={state.totalPairs}
         score={state.score}
         onMakeGuess={makeGuess}
-        onFinish={() => {
-          // This will be called when the last question is answered
-          // The game state will already be set to finished by makeGuess
-        }}
+        onFinish={finishGame}
       />
     );
   };
