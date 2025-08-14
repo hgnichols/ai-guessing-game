@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { GameState, UserSelection, GameData } from '../types';
+import { API_ENDPOINTS } from '../config/api';
 
 const initialState: GameState = {
   currentRound: 0,
@@ -18,7 +19,7 @@ export const useGameState = () => {
 
   const fetchGameData = useCallback(async (): Promise<GameData | null> => {
     try {
-      const response = await fetch('http://localhost:3001/api/text/game/random-texts');
+      const response = await fetch(API_ENDPOINTS.RANDOM_TEXTS);
       if (!response.ok) {
         throw new Error('Failed to fetch game data');
       }
