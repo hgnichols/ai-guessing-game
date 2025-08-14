@@ -7,9 +7,22 @@ const config: AppConfig = {
     port: parseInt(process.env.PORT || '3001'),
     cors: {
       origin: process.env.NODE_ENV === 'production'
-        ? process.env.CORS_ORIGIN?.split(',').map(origin => origin.trim()) || [
-            'https://ai-guessing-game-n28mu74e5-hgnichols-projects.vercel.app',
-            /https:\/\/.*\.vercel\.app$/
+        ? process.env.CORS_ORIGIN?.split(',').map(origin => {
+            const trimmed = origin.trim();
+            // Convert wildcard patterns to RegExp
+            if (trimmed.includes('*')) {
+              const pattern = trimmed
+                .replace(/\./g, '\\.')
+                .replace(/\*/g, '.*');
+              return new RegExp(`^${pattern}$`);
+            }
+            return trimmed;
+          }) || [
+            // Default fallbacks - these patterns will match any Vercel deployment
+            /^https:\/\/.*\.vercel\.app$/,
+            /^https:\/\/.*-.*\.vercel\.app$/,
+            // Also allow your specific domain as fallback
+            'https://ai-guessing-game-n28mu74e5-hgnichols-projects.vercel.app'
           ]
         : ['http://localhost:3000'],
       credentials: true
