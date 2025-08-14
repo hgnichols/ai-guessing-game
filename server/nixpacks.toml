@@ -3,13 +3,12 @@ nixPkgs = ["nodejs-18_x", "npm-9_x"]
 
 [phases.install]
 cmds = [
-  "npm ci --include=dev",
-  "npx prisma generate"
+  "npm ci --include=dev"
 ]
 
 [phases.build]
 cmds = [
-  "npm run build"
+  "npm run railway:build"
 ]
 
 [start]

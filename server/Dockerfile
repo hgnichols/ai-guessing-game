@@ -8,17 +8,17 @@ WORKDIR /app
 COPY package*.json ./
 COPY prisma ./prisma/
 
-# Install dependencies
-RUN npm ci --only=production
+# Install all dependencies (including dev for build)
+RUN npm ci
 
 # Copy source code
 COPY . .
 
-# Generate Prisma client
-RUN npx prisma generate
+# Build the application (includes Prisma generation)
+RUN npm run railway:build
 
-# Build the application
-RUN npm run build
+# Remove dev dependencies for smaller image
+RUN npm prune --production
 
 # Expose port
 EXPOSE 3001

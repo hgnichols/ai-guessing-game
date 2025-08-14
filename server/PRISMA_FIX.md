@@ -45,4 +45,23 @@ This custom path caused issues during Railway's build process because:
 - ✅ TypeScript compilation works
 - ✅ All import paths resolved
 
-The backend is now ready for Railway deployment with the corrected Prisma configuration.
+## Additional Fix: Rimraf Dependency Issue
+
+### Issue
+Railway deployment also failed with: `rimraf: not found`
+
+### Root Cause
+The build process was using `rimraf` (in devDependencies) via the `prebuild` script, but Railway's production build might not install dev dependencies consistently.
+
+### Solution
+1. **Updated Railway Build Script**:
+   - Changed from: `npm run build && npx prisma generate`
+   - Changed to: `npx prisma generate && tsc`
+   - This bypasses the `prebuild` script that uses rimraf
+
+2. **Updated Build Configuration**:
+   - `nixpacks.toml`: Uses `railway:build` script
+   - `Dockerfile`: Installs all dependencies during build, then prunes dev dependencies
+   - Build process no longer depends on rimraf during deployment
+
+The backend is now ready for Railway deployment with both Prisma and build dependency issues resolved.

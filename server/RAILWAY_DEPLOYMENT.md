@@ -41,11 +41,13 @@ CORS_ORIGIN=https://your-vercel-app.vercel.app
 1. Railway will automatically detect your Node.js application
 2. It will use the `railway:build` and `railway:start` scripts from package.json
 3. The deployment process will:
-   - Install dependencies
-   - Build the TypeScript code
+   - Install dependencies (including dev dependencies for build)
    - Generate Prisma client
+   - Build the TypeScript code
    - Run database migrations
    - Start the server
+
+**Note**: The build process has been optimized to avoid dependency issues during deployment.
 
 ## Step 5: Update Frontend Configuration
 
