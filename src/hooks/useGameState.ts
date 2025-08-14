@@ -19,13 +19,15 @@ export const useGameState = () => {
 
   const fetchGameData = useCallback(async (): Promise<GameData | null> => {
     try {
+      console.log('🚀 Fetching game data from:', API_ENDPOINTS.RANDOM_TEXTS);
       const response = await fetch(API_ENDPOINTS.RANDOM_TEXTS);
       if (!response.ok) {
         throw new Error('Failed to fetch game data');
       }
       return await response.json();
     } catch (error) {
-      console.error('Error fetching game data:', error);
+      console.error('❌ Error fetching game data from:', API_ENDPOINTS.RANDOM_TEXTS);
+      console.error('Error details:', error);
       return null;
     }
   }, []);
