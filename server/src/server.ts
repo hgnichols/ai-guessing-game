@@ -3,10 +3,6 @@ import { AppConfig } from './types/config';
 
 // Load configuration from environment variables
 const config: AppConfig = {
-  database: {
-    uri: process.env.MONGODB_URI || 'mongodb://localhost:27017',
-    dbName: process.env.DB_NAME || 'ai-guessing-game'
-  },
   server: {
     port: parseInt(process.env.PORT || '3001'),
     cors: {

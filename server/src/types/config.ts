@@ -1,8 +1,3 @@
-export interface DatabaseConfig {
-  uri: string;
-  dbName: string;
-}
-
 export interface ServerConfig {
   port: number;
   cors: {
@@ -12,7 +7,6 @@ export interface ServerConfig {
 }
 
 export interface AppConfig {
-  database: DatabaseConfig;
   server: ServerConfig;
   nodeEnv: string;
 }
