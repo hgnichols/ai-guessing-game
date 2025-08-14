@@ -7,7 +7,10 @@ const config: AppConfig = {
     port: parseInt(process.env.PORT || '3001'),
     cors: {
       origin: process.env.NODE_ENV === 'production'
-        ? process.env.CORS_ORIGIN?.split(',') || ['https://your-vercel-app.vercel.app']
+        ? process.env.CORS_ORIGIN?.split(',').map(origin => origin.trim()) || [
+            'https://ai-guessing-game-n28mu74e5-hgnichols-projects.vercel.app',
+            /https:\/\/.*\.vercel\.app$/
+          ]
         : ['http://localhost:3000'],
       credentials: true
     }

@@ -1,7 +1,7 @@
 export interface ServerConfig {
   port: number;
   cors: {
-    origin: string[];
+    origin: (string | RegExp)[];
     credentials: boolean;
   };
 }
