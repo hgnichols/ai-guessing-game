@@ -18,7 +18,7 @@ function App() {
   const renderScreen = () => {
     // If game hasn't started, show start screen
     if (!state.gameStarted) {
-      return <StartScreen onStart={startGame} />;
+      return <StartScreen onStart={startGame} isLoading={isLoading} />;
     }
     
     // If game is finished, show results screen
