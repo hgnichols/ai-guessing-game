@@ -1,31 +1,43 @@
 # CORS Configuration for Production Deployment
 
-## Issue Fixed
+## ⚠️ DEPRECATED - Use New Solution Instead
+
+**This guide is outdated.** For the permanent solution that handles dynamic Vercel deployments automatically, see:
+
+👉 **[CORS_SOLUTION.md](CORS_SOLUTION.md)** - Complete automatic solution
+
+## Quick Fix for Dynamic Deployments
+
+Instead of updating this variable every deployment, use:
+
+```
+CORS_ORIGIN=https://*.vercel.app
+```
+
+This will automatically allow all your Vercel deployments without manual updates.
+
+---
+
+## Legacy Information (For Reference Only)
+
+### Original Issue
 The CORS error was caused by the backend not allowing requests from your Vercel frontend domain.
 
-## Changes Made
-
-### 1. Updated Server Configuration
-- Modified `server/src/server.ts` to include your actual Vercel domain
-- Added support for RegExp patterns to match Vercel deployment URLs
-- Updated TypeScript types to support both string and RegExp origins
-
-### 2. Environment Variable Setup
-You need to set the `CORS_ORIGIN` environment variable on Railway:
-
-#### Railway Environment Variable
+### Original Solution (Manual Updates Required)
 Set this environment variable in your Railway dashboard:
 
 ```
 CORS_ORIGIN=https://ai-guessing-game-n28mu74e5-hgnichols-projects.vercel.app
 ```
 
-#### For Multiple Domains (Optional)
-If you have multiple frontend domains, separate them with commas:
+**Problem**: This required manual updates every deployment.
 
+### New Solution (Automatic)
 ```
-CORS_ORIGIN=https://ai-guessing-game-n28mu74e5-hgnichols-projects.vercel.app,https://your-custom-domain.com
+CORS_ORIGIN=https://*.vercel.app
 ```
+
+**Benefit**: Works with all deployments automatically.
 
 ## How to Set Environment Variables on Railway
 
