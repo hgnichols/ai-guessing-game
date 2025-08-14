@@ -1,4 +1,4 @@
-import { PrismaClient } from '../generated/prisma';
+import { PrismaClient } from '@prisma/client';
 import { PrismaTextRepository } from '../repositories/PrismaTextRepository';
 import { TextService } from '../services/TextService';
 import { CreateTextEntryDto } from '../types/text';

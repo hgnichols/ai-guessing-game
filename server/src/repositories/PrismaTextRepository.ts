@@ -1,6 +1,6 @@
 import { ITextRepository } from './interfaces/ITextRepository';
 import { TextEntry, CreateTextEntryDto, UpdateTextEntryDto, TextEntryFilter } from '../types/text';
-import { PrismaClient } from '../generated/prisma';
+import { PrismaClient } from '@prisma/client';
 
 export class PrismaTextRepository implements ITextRepository {
   private prisma: PrismaClient;

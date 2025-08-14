@@ -10,7 +10,9 @@ const config: AppConfig = {
   server: {
     port: parseInt(process.env.PORT || '3001'),
     cors: {
-      origin: process.env.CORS_ORIGIN?.split(',') || ['http://localhost:3000'],
+      origin: process.env.NODE_ENV === 'production'
+        ? process.env.CORS_ORIGIN?.split(',') || ['https://your-vercel-app.vercel.app']
+        : ['http://localhost:3000'],
       credentials: true
     }
   },
