@@ -12,17 +12,53 @@ function App() {
     resetGame,
     getAccuracy,
     isLoading,
+    checkForNewContent,
+    forceRefreshContent,
   } = useGameState();
 
   // Render the appropriate screen based on game state
   const renderScreen = () => {
-    // If game hasn't started, show start screen
-    if (!state.gameStarted) {
-      return <StartScreen onStart={startGame} isLoading={isLoading} />;
+    // If user has already played today, show results screen
+    if (state.hasPlayedToday && state.gameFinished) {
+      return (
+        <ResultsScreen
+          score={state.score}
+          totalRounds={state.totalRounds}
+          userSelections={state.userSelections}
+          accuracy={getAccuracy()}
+          onPlayAgain={null} // No play again for daily games
+          hasPlayedToday={true}
+          gameDate={state.gameDate}
+          onCheckNewContent={forceRefreshContent}
+        />
+      );
     }
     
-    // If game is finished, show results screen
-    if (state.gameFinished) {
+    // If game hasn't started and daily game data is available, show start screen
+    if (!state.gameStarted && state.dailyGameData && !state.hasPlayedToday) {
+      return (
+        <StartScreen
+          onStart={startGame}
+          isLoading={isLoading}
+          isDailyGame={true}
+          gameDate={state.gameDate}
+        />
+      );
+    }
+    
+    // If no daily game data available, show loading or fallback to legacy game
+    if (!state.gameStarted && !state.dailyGameData) {
+      return (
+        <StartScreen
+          onStart={startGame}
+          isLoading={isLoading}
+          isDailyGame={false}
+        />
+      );
+    }
+    
+    // If game is finished but not a daily game, show results with play again
+    if (state.gameFinished && !state.dailyGameData) {
       return (
         <ResultsScreen
           score={state.score}
@@ -30,6 +66,7 @@ function App() {
           userSelections={state.userSelections}
           accuracy={getAccuracy()}
           onPlayAgain={resetGame}
+          hasPlayedToday={false}
         />
       );
     }
@@ -44,6 +81,7 @@ function App() {
         score={state.score}
         onMakeSelection={makeSelection}
         isLoading={isLoading}
+        isDailyGame={!!state.dailyGameData}
       />
     );
   };

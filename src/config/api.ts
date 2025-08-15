@@ -2,8 +2,16 @@
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001';
 
 export const API_ENDPOINTS = {
+  // Legacy endpoints
   RANDOM_TEXTS: `${API_BASE_URL}/api/text/game/random-texts`,
   HEALTH: `${API_BASE_URL}/health`,
+  
+  // Daily game endpoints
+  DAILY_GAME_TODAY: `${API_BASE_URL}/api/daily-game/today`,
+  DAILY_GAME_RESULTS: `${API_BASE_URL}/api/daily-game/results`,
+  DAILY_GAME_RESULTS_TODAY: `${API_BASE_URL}/api/daily-game/results/today`,
+  DAILY_GAME_NEW_CONTENT: `${API_BASE_URL}/api/daily-game/new-content`,
+  DAILY_GAME_SESSION: `${API_BASE_URL}/api/daily-game/session`,
 } as const;
 
 export { API_BASE_URL };

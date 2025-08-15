@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Container from '../common/Container';
 import Header from '../layout/Header';
 import Button from '../common/Button';
@@ -9,7 +9,10 @@ interface ResultsScreenProps {
   totalRounds: number;
   userSelections: UserSelection[];
   accuracy: number;
-  onPlayAgain: () => void;
+  onPlayAgain: (() => void) | null;
+  hasPlayedToday?: boolean;
+  gameDate?: Date;
+  onCheckNewContent?: () => Promise<boolean>;
 }
 
 const ResultsScreen: React.FC<ResultsScreenProps> = ({
@@ -18,7 +21,36 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   userSelections,
   accuracy,
   onPlayAgain,
+  hasPlayedToday = false,
+  gameDate,
+  onCheckNewContent,
 }) => {
+  const [isCheckingContent, setIsCheckingContent] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
+
+  const handleCheckNewContent = async () => {
+    if (!onCheckNewContent) return;
+    
+    setIsCheckingContent(true);
+    setRefreshMessage(null);
+    try {
+      const success = await onCheckNewContent();
+      if (success) {
+        // Content was refreshed, user will see the updated state
+        setRefreshMessage('New content found! You can now play a new game.');
+        console.log('New content found and loaded!');
+      } else {
+        // No new content available
+        setRefreshMessage('No new content available yet. Check back later!');
+        console.log('No new content available');
+      }
+    } catch (error) {
+      console.error('Error refreshing content:', error);
+      setRefreshMessage('Error refreshing content. Please try again.');
+    } finally {
+      setIsCheckingContent(false);
+    }
+  };
   
   // Determine performance message based on accuracy
   const getPerformanceMessage = () => {
@@ -38,9 +70,25 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
               Your Results
             </h1>
-            <p className="text-gray-600">
-              Here's how well you did at identifying AI-generated text
-            </p>
+            {hasPlayedToday && gameDate ? (
+              <div className="mb-4">
+                <div className="inline-block bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
+                  Daily Challenge Complete
+                </div>
+                <p className="text-gray-600">
+                  {gameDate.toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                  })}
+                </p>
+              </div>
+            ) : (
+              <p className="text-gray-600">
+                Here's how well you did at identifying AI-generated text
+              </p>
+            )}
           </div>
           
           <div className="flex justify-center mb-8">
@@ -66,6 +114,17 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
               {getPerformanceMessage()}
             </p>
           </div>
+
+          {hasPlayedToday && (
+            <div className="text-center mb-8 p-4 bg-blue-50 rounded-lg">
+              <p className="text-blue-800 font-medium">
+                🎉 You've completed today's challenge!
+              </p>
+              <p className="text-blue-600 text-sm mt-1">
+                Come back tomorrow for a new set of texts to identify.
+              </p>
+            </div>
+          )}
           
           <div className="border-t border-gray-200 pt-6 mt-6">
             <h2 className="text-xl font-semibold text-gray-800 mb-4">
@@ -85,13 +144,42 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
         </div>
         
         <div className="text-center">
-          <Button
-            onClick={onPlayAgain}
-            variant="primary"
-            size="large"
-          >
-            Play Again
-          </Button>
+          {onPlayAgain ? (
+            <Button
+              onClick={onPlayAgain}
+              variant="primary"
+              size="large"
+            >
+              Play Again
+            </Button>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-gray-500">
+                Your results have been saved. Check back tomorrow for a new challenge!
+              </p>
+              {onCheckNewContent && (
+                <div className="space-y-3">
+                  <Button
+                    onClick={handleCheckNewContent}
+                    variant="secondary"
+                    size="large"
+                    disabled={isCheckingContent}
+                  >
+                    {isCheckingContent ? 'Refreshing Content...' : 'Refresh Content'}
+                  </Button>
+                  {refreshMessage && (
+                    <div className={`p-3 rounded-lg text-sm ${
+                      refreshMessage.includes('New content found')
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-blue-100 text-blue-800'
+                    }`}>
+                      {refreshMessage}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </Container>
     </div>

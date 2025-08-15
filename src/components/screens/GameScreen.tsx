@@ -14,6 +14,7 @@ interface GameScreenProps {
   score: number;
   onMakeSelection: (selectedText: string, isAI: boolean) => Promise<void>;
   isLoading: boolean;
+  isDailyGame?: boolean;
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({
@@ -24,6 +25,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   score,
   onMakeSelection,
   isLoading,
+  isDailyGame = false,
 }) => {
   const [showFeedback, setShowFeedback] = useState(false);
   const [showFeedbackMessage, setShowFeedbackMessage] = useState(false);

@@ -18,7 +18,58 @@ model TextEntry {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Relationship to daily game sets
+  dailyGameSets DailyGameSetEntry[]
+
   @@index([isAI])
   @@index([createdAt])
   @@map("text_entries")
+}
+
+model DailyGameSet {
+  id        String   @id @default(cuid())
+  date      DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationship to text entries (10 AI + 10 Human)
+  textEntries DailyGameSetEntry[]
+  
+  // User game results for this daily set
+  userResults UserGameResult[]
+
+  @@index([date])
+  @@map("daily_game_sets")
+}
+
+model DailyGameSetEntry {
+  id            String       @id @default(cuid())
+  dailyGameSet  DailyGameSet @relation(fields: [dailyGameSetId], references: [id], onDelete: Cascade)
+  dailyGameSetId String
+  textEntry     TextEntry    @relation(fields: [textEntryId], references: [id], onDelete: Cascade)
+  textEntryId   String
+  orderIndex    Int          // 0-19 for ordering the 20 texts
+
+  @@unique([dailyGameSetId, textEntryId])
+  @@unique([dailyGameSetId, orderIndex])
+  @@map("daily_game_set_entries")
+}
+
+model UserGameResult {
+  id            String       @id @default(cuid())
+  sessionId     String       // Browser session identifier
+  dailyGameSet  DailyGameSet @relation(fields: [dailyGameSetId], references: [id], onDelete: Cascade)
+  dailyGameSetId String
+  score         Int
+  totalRounds   Int
+  accuracy      Float
+  selections    Json         // Store user selections as JSON
+  completedAt   DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([sessionId, dailyGameSetId])
+  @@index([sessionId])
+  @@index([dailyGameSetId])
+  @@map("user_game_results")
 }

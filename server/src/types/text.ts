@@ -21,3 +21,68 @@ export interface TextEntryFilter {
   limit?: number;
   offset?: number;
 }
+
+// Daily Game Set Types
+export interface DailyGameSet {
+  id: string;
+  date: Date;
+  createdAt: Date;
+  updatedAt: Date;
+  textEntries?: DailyGameSetEntry[];
+  userResults?: UserGameResult[];
+}
+
+export interface DailyGameSetEntry {
+  id: string;
+  dailyGameSetId: string;
+  textEntryId: string;
+  orderIndex: number;
+  textEntry?: TextEntry;
+}
+
+export interface UserGameResult {
+  id: string;
+  sessionId: string;
+  dailyGameSetId: string;
+  score: number;
+  totalRounds: number;
+  accuracy: number;
+  selections: UserSelection[];
+  completedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UserSelection {
+  round: number;
+  selectedText: string;
+  selectedAI: boolean;
+  wasCorrect: boolean;
+  aiText: string;
+  humanText: string;
+}
+
+export interface CreateDailyGameSetDto {
+  date: Date;
+  aiTextIds: string[];
+  humanTextIds: string[];
+}
+
+export interface DailyGameData {
+  gameSet: DailyGameSet;
+  textPairs: Array<{
+    aiText: TextEntry;
+    humanText: TextEntry;
+    round: number;
+  }>;
+  userResult?: UserGameResult;
+}
+
+export interface CreateUserGameResultDto {
+  sessionId: string;
+  dailyGameSetId: string;
+  score: number;
+  totalRounds: number;
+  accuracy: number;
+  selections: UserSelection[];
+}

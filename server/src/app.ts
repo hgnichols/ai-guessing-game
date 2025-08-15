@@ -2,13 +2,19 @@ import express from 'express';
 import cors from 'cors';
 import { PrismaConnection } from './config/prisma';
 import { PrismaTextRepository } from './repositories/PrismaTextRepository';
+import { PrismaDailyGameSetRepository } from './repositories/PrismaDailyGameSetRepository';
 import { TextService } from './services/TextService';
+import { DailyGameService } from './services/DailyGameService';
+import { SchedulerService } from './services/SchedulerService';
 import { createTextRoutes } from './routes/textRoutes';
+import { createDailyGameRoutes } from './routes/dailyGameRoutes';
 import { AppConfig } from './types/config';
 
 export class App {
   private app: express.Application;
   private textService!: TextService;
+  private dailyGameService!: DailyGameService;
+  private schedulerService!: SchedulerService;
 
   constructor(private config: AppConfig) {
     this.app = express();
@@ -38,8 +44,16 @@ export class App {
 
   private initializeServices(): void {
     const prismaConnection = PrismaConnection.getInstance();
-    const textRepository = new PrismaTextRepository(prismaConnection.getClient());
+    const prismaClient = prismaConnection.getClient();
+    
+    // Initialize repositories
+    const textRepository = new PrismaTextRepository(prismaClient);
+    const dailyGameSetRepository = new PrismaDailyGameSetRepository(prismaClient);
+    
+    // Initialize services
     this.textService = new TextService(textRepository);
+    this.dailyGameService = new DailyGameService(dailyGameSetRepository, textRepository);
+    this.schedulerService = new SchedulerService(this.dailyGameService, this.textService);
   }
 
   private setupRoutes(): void {
@@ -54,6 +68,7 @@ export class App {
 
     // API routes
     this.app.use('/api/text', createTextRoutes(this.textService));
+    this.app.use('/api/daily-game', createDailyGameRoutes(this.dailyGameService, this.schedulerService));
 
     // 404 handler
     this.app.use('*', (_req, res) => {
@@ -81,11 +96,15 @@ export class App {
       const prismaConnection = PrismaConnection.getInstance();
       await prismaConnection.connect();
 
+      // Start scheduler for daily content generation
+      this.schedulerService.start();
+
       // Start server
       this.app.listen(this.config.server.port, () => {
         console.log(`Server running on port ${this.config.server.port}`);
         console.log(`Environment: ${this.config.nodeEnv}`);
         console.log(`Database: PostgreSQL via Prisma`);
+        console.log(`Daily game scheduler: Active`);
       });
     } catch (error) {
       console.error('Failed to start server:', error);
@@ -95,6 +114,10 @@ export class App {
 
   public async stop(): Promise<void> {
     try {
+      // Stop scheduler
+      this.schedulerService.stop();
+      
+      // Disconnect from database
       const prismaConnection = PrismaConnection.getInstance();
       await prismaConnection.disconnect();
       console.log('Server stopped gracefully');

@@ -7,12 +7,43 @@ export interface TextEntry {
   updatedAt?: Date;
 }
 
-// Game data from backend
+// Game data from backend (legacy)
 export interface GameData {
   aiText: TextEntry | null;
   humanText: TextEntry | null;
   totalAITexts: number;
   totalHumanTexts: number;
+}
+
+// Daily game data structures
+export interface DailyGameSet {
+  id: string;
+  date: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface DailyGameData {
+  gameSet: DailyGameSet;
+  textPairs: Array<{
+    aiText: TextEntry;
+    humanText: TextEntry;
+    round: number;
+  }>;
+  userResult?: UserGameResult;
+}
+
+export interface UserGameResult {
+  id: string;
+  sessionId: string;
+  dailyGameSetId: string;
+  score: number;
+  totalRounds: number;
+  accuracy: number;
+  selections: UserSelection[];
+  completedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // Game state interface
@@ -25,6 +56,11 @@ export interface GameState {
   userSelections: UserSelection[];
   currentAIText: TextEntry | null;
   currentHumanText: TextEntry | null;
+  // Daily game specific fields
+  dailyGameData?: DailyGameData;
+  sessionId?: string;
+  hasPlayedToday: boolean;
+  gameDate?: Date;
 }
 
 // User selection tracking

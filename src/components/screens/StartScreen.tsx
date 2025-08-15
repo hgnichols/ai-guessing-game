@@ -6,9 +6,16 @@ import Header from '../layout/Header';
 interface StartScreenProps {
   onStart: () => void;
   isLoading?: boolean;
+  isDailyGame?: boolean;
+  gameDate?: Date;
 }
 
-const StartScreen: React.FC<StartScreenProps> = ({ onStart, isLoading = false }) => {
+const StartScreen: React.FC<StartScreenProps> = ({
+  onStart,
+  isLoading = false,
+  isDailyGame = false,
+  gameDate
+}) => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
@@ -18,9 +25,28 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, isLoading = false })
           <h1 className="text-4xl font-bold text-gray-900 mb-4">
             AI or Human?
           </h1>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            Can you tell which text was written by AI and which was written by a human?
-          </p>
+          {isDailyGame && gameDate ? (
+            <div className="mb-4">
+              <div className="inline-block bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
+                Daily Challenge
+              </div>
+              <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+                Today's challenge: {gameDate.toLocaleDateString('en-US', {
+                  weekday: 'long',
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
+                })}
+              </p>
+              <p className="text-gray-500 mt-2">
+                10 text pairs • Play once per day
+              </p>
+            </div>
+          ) : (
+            <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+              Can you tell which text was written by AI and which was written by a human?
+            </p>
+          )}
         </div>
         
         <div className="bg-white rounded-lg shadow-md p-8 mb-8">
