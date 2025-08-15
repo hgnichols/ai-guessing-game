@@ -10,11 +10,18 @@ export class PrismaTextRepository implements ITextRepository {
   }
 
   async createTextEntry(data: CreateTextEntryDto): Promise<TextEntry> {
+    const createData: any = {
+      content: data.content,
+      isAI: data.isAI,
+    };
+
+    // Only add basedOnTextId if it's provided and not null
+    if (data.basedOnTextId) {
+      createData.basedOnTextId = data.basedOnTextId;
+    }
+
     const textEntry = await this.prisma.textEntry.create({
-      data: {
-        content: data.content,
-        isAI: data.isAI,
-      },
+      data: createData,
     });
 
     return this.mapTextEntryToDto(textEntry);
@@ -133,6 +140,9 @@ export class PrismaTextRepository implements ITextRepository {
       id: entry.id,
       content: entry.content,
       isAI: entry.isAI,
+      basedOnTextId: entry.basedOnTextId,
+      basedOnText: entry.basedOnText ? this.mapTextEntryToDto(entry.basedOnText) : null,
+      aiVersions: entry.aiVersions ? entry.aiVersions.map((ai: any) => this.mapTextEntryToDto(ai)) : undefined,
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
     };

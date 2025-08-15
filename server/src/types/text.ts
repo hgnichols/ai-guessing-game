@@ -2,6 +2,9 @@ export interface TextEntry {
   id?: string;
   content: string;
   isAI: boolean;
+  basedOnTextId?: string | null;
+  basedOnText?: TextEntry | null;
+  aiVersions?: TextEntry[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -9,6 +12,7 @@ export interface TextEntry {
 export interface CreateTextEntryDto {
   content: string;
   isAI: boolean;
+  basedOnTextId?: string | null;
 }
 
 export interface UpdateTextEntryDto {

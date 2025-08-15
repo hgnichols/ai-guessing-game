@@ -136,80 +136,49 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
       return null;
     }
 
-    // Use the same logic as getLatestGameData to ensure consistency
-    // Sort all texts by their order index
-    const allTexts = gameSet.textEntries
-      .sort((a, b) => a.orderIndex - b.orderIndex);
+    // Get all text entries with their relationships
+    const allTextIds = gameSet.textEntries.map(entry => entry.textEntryId);
+    const textsWithRelations = await this.prisma.textEntry.findMany({
+      where: {
+        id: { in: allTextIds }
+      },
+      include: {
+        basedOnText: true, // For AI texts, get the human text they're based on
+        aiVersions: true   // For human texts, get the AI versions
+      }
+    });
 
-    // Ensure we have exactly 20 texts (10 AI + 10 Human)
-    if (allTexts.length !== 20) {
-      return null;
-    }
+    // Create a map for quick lookup
+    const textMap = new Map(textsWithRelations.map(text => [text.id, text]));
 
-    // With the pairing structure:
-    // AI texts are at even indices (0, 2, 4, 6, 8, 10, 12, 14, 16, 18)
-    // Human texts are at odd indices (1, 3, 5, 7, 9, 11, 13, 15, 17, 19)
+    // Find AI texts that have a basedOnTextId and their corresponding human text is in the game set
     const textPairs = [];
     const usedTexts = new Set<string>();
-    
-    // Create pairs from the ordered structure
-    for (let i = 0; i < 10; i++) {
-      const aiEntry = allTexts[i * 2];     // Even index: 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
-      const humanEntry = allTexts[i * 2 + 1]; // Odd index: 1, 3, 5, 7, 9, 11, 13, 15, 17, 19
-      
-      // Verify we have the correct types
-      if (!aiEntry.textEntry?.isAI) {
-        console.error('Expected AI text at even index but found human text!', {
-          index: i * 2,
-          textId: aiEntry.textEntry?.id,
-          isAI: aiEntry.textEntry?.isAI
-        });
-        return null;
+
+    for (const text of textsWithRelations) {
+      if (text.isAI && text.basedOnTextId && textMap.has(text.basedOnTextId)) {
+        const humanText = textMap.get(text.basedOnTextId)!;
+        
+        // Make sure both texts are in the game set and not already used
+        if (!usedTexts.has(text.id) && !usedTexts.has(humanText.id)) {
+          usedTexts.add(text.id);
+          usedTexts.add(humanText.id);
+          
+          textPairs.push({
+            aiText: this.mapTextEntryToDto(text),
+            humanText: this.mapTextEntryToDto(humanText),
+            round: textPairs.length + 1,
+          });
+        }
       }
-      
-      if (humanEntry.textEntry?.isAI) {
-        console.error('Expected human text at odd index but found AI text!', {
-          index: i * 2 + 1,
-          textId: humanEntry.textEntry?.id,
-          isAI: humanEntry.textEntry?.isAI
-        });
-        return null;
-      }
-      
-      // Check for duplicates (should never happen with proper structure)
-      if (!aiEntry.textEntry?.id || !humanEntry.textEntry?.id) {
-        console.error('Missing text entry data!', {
-          aiEntry: aiEntry.textEntry,
-          humanEntry: humanEntry.textEntry,
-          round: i + 1
-        });
-        return null;
-      }
-      
-      if (usedTexts.has(aiEntry.textEntry.id) || usedTexts.has(humanEntry.textEntry.id)) {
-        console.error('Duplicate text detected in game set!', {
-          aiId: aiEntry.textEntry.id,
-          humanId: humanEntry.textEntry.id,
-          round: i + 1
-        });
-        return null;
-      }
-      
-      usedTexts.add(aiEntry.textEntry.id);
-      usedTexts.add(humanEntry.textEntry.id);
-      
-      textPairs.push({
-        aiText: this.mapTextEntryToDto(aiEntry.textEntry),
-        humanText: this.mapTextEntryToDto(humanEntry.textEntry),
-        round: i + 1,
-      });
     }
 
-    // Final verification: ensure all 20 texts are unique
-    if (usedTexts.size !== 20) {
-      console.error('Not all texts are unique in game set!', {
-        expectedCount: 20,
-        actualCount: usedTexts.size
+    // Ensure we have 10 pairs
+    if (textPairs.length !== 10) {
+      console.error('Could not create 10 proper text pairs from game set!', {
+        expectedPairs: 10,
+        actualPairs: textPairs.length,
+        totalTexts: textsWithRelations.length
       });
       return null;
     }
@@ -296,79 +265,49 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
       return null;
     }
 
-    // Sort all texts by their order index
-    const allTexts = gameSet.textEntries
-      .sort((a, b) => a.orderIndex - b.orderIndex);
+    // Get all text entries with their relationships
+    const allTextIds = gameSet.textEntries.map(entry => entry.textEntryId);
+    const textsWithRelations = await this.prisma.textEntry.findMany({
+      where: {
+        id: { in: allTextIds }
+      },
+      include: {
+        basedOnText: true, // For AI texts, get the human text they're based on
+        aiVersions: true   // For human texts, get the AI versions
+      }
+    });
 
-    // Ensure we have exactly 20 texts (10 AI + 10 Human)
-    if (allTexts.length !== 20) {
-      return null;
-    }
+    // Create a map for quick lookup
+    const textMap = new Map(textsWithRelations.map(text => [text.id, text]));
 
-    // With the new pairing structure:
-    // AI texts are at even indices (0, 2, 4, 6, 8, 10, 12, 14, 16, 18)
-    // Human texts are at odd indices (1, 3, 5, 7, 9, 11, 13, 15, 17, 19)
+    // Find AI texts that have a basedOnTextId and their corresponding human text is in the game set
     const textPairs = [];
     const usedTexts = new Set<string>();
-    
-    // Create pairs from the ordered structure
-    for (let i = 0; i < 10; i++) {
-      const aiEntry = allTexts[i * 2];     // Even index: 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
-      const humanEntry = allTexts[i * 2 + 1]; // Odd index: 1, 3, 5, 7, 9, 11, 13, 15, 17, 19
-      
-      // Verify we have the correct types
-      if (!aiEntry.textEntry?.isAI) {
-        console.error('Expected AI text at even index but found human text!', {
-          index: i * 2,
-          textId: aiEntry.textEntry?.id,
-          isAI: aiEntry.textEntry?.isAI
-        });
-        return null;
+
+    for (const text of textsWithRelations) {
+      if (text.isAI && text.basedOnTextId && textMap.has(text.basedOnTextId)) {
+        const humanText = textMap.get(text.basedOnTextId)!;
+        
+        // Make sure both texts are in the game set and not already used
+        if (!usedTexts.has(text.id) && !usedTexts.has(humanText.id)) {
+          usedTexts.add(text.id);
+          usedTexts.add(humanText.id);
+          
+          textPairs.push({
+            aiText: this.mapTextEntryToDto(text),
+            humanText: this.mapTextEntryToDto(humanText),
+            round: textPairs.length + 1,
+          });
+        }
       }
-      
-      if (humanEntry.textEntry?.isAI) {
-        console.error('Expected human text at odd index but found AI text!', {
-          index: i * 2 + 1,
-          textId: humanEntry.textEntry?.id,
-          isAI: humanEntry.textEntry?.isAI
-        });
-        return null;
-      }
-      
-      // Check for duplicates (should never happen with proper structure)
-      if (!aiEntry.textEntry?.id || !humanEntry.textEntry?.id) {
-        console.error('Missing text entry data!', {
-          aiEntry: aiEntry.textEntry,
-          humanEntry: humanEntry.textEntry,
-          round: i + 1
-        });
-        return null;
-      }
-      
-      if (usedTexts.has(aiEntry.textEntry.id) || usedTexts.has(humanEntry.textEntry.id)) {
-        console.error('Duplicate text detected in game set!', {
-          aiId: aiEntry.textEntry.id,
-          humanId: humanEntry.textEntry.id,
-          round: i + 1
-        });
-        return null;
-      }
-      
-      usedTexts.add(aiEntry.textEntry.id);
-      usedTexts.add(humanEntry.textEntry.id);
-      
-      textPairs.push({
-        aiText: this.mapTextEntryToDto(aiEntry.textEntry),
-        humanText: this.mapTextEntryToDto(humanEntry.textEntry),
-        round: i + 1,
-      });
     }
 
-    // Final verification: ensure all 20 texts are unique
-    if (usedTexts.size !== 20) {
-      console.error('Not all texts are unique in game set!', {
-        expectedCount: 20,
-        actualCount: usedTexts.size
+    // Ensure we have 10 pairs
+    if (textPairs.length !== 10) {
+      console.error('Could not create 10 proper text pairs from game set!', {
+        expectedPairs: 10,
+        actualPairs: textPairs.length,
+        totalTexts: textsWithRelations.length
       });
       return null;
     }
@@ -425,6 +364,9 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
       id: entry.id,
       content: entry.content,
       isAI: entry.isAI,
+      basedOnTextId: entry.basedOnTextId,
+      basedOnText: entry.basedOnText ? this.mapTextEntryToDto(entry.basedOnText) : null,
+      aiVersions: entry.aiVersions ? entry.aiVersions.map((ai: any) => this.mapTextEntryToDto(ai)) : undefined,
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
     };

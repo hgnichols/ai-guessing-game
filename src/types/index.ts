@@ -3,6 +3,9 @@ export interface TextEntry {
   id: string;
   content: string;
   isAI: boolean;
+  basedOnTextId?: string | null;
+  basedOnText?: TextEntry | null;
+  aiVersions?: TextEntry[];
   createdAt?: Date;
   updatedAt?: Date;
 }

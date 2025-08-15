@@ -15,6 +15,11 @@ model TextEntry {
   id        String   @id @default(cuid())
   content   String   @db.Text
   isAI      Boolean
+  // For AI texts, this references the human text it was based on
+  basedOnTextId String?
+  basedOnText   TextEntry? @relation("TextPair", fields: [basedOnTextId], references: [id])
+  // For human texts, this shows which AI texts were generated from it
+  aiVersions    TextEntry[] @relation("TextPair")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -23,6 +28,7 @@ model TextEntry {
 
   @@index([isAI])
   @@index([createdAt])
+  @@index([basedOnTextId])
   @@map("text_entries")
 }
 

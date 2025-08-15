@@ -1,12 +1,17 @@
 import { IDailyGameSetRepository } from '../repositories/interfaces/IDailyGameSetRepository';
 import { ITextRepository } from '../repositories/interfaces/ITextRepository';
 import { DailyGameSet, DailyGameData, CreateDailyGameSetDto, UserGameResult, CreateUserGameResultDto } from '../types/text';
+import { ContentGenerationService } from './ContentGenerationService';
 
 export class DailyGameService {
+  private contentGenerationService: ContentGenerationService;
+
   constructor(
     private dailyGameSetRepository: IDailyGameSetRepository,
-    private textRepository: ITextRepository
-  ) {}
+    textRepository: ITextRepository
+  ) {
+    this.contentGenerationService = new ContentGenerationService(textRepository);
+  }
 
   // Getter for repository access
   getDailyGameSetRepository(): IDailyGameSetRepository {
@@ -50,51 +55,19 @@ export class DailyGameService {
 
   async generateDailyGameSet(date: Date): Promise<DailyGameSet | null> {
     try {
-      // Get 10 random AI texts and 10 random human texts
-      const [aiTexts, humanTexts] = await Promise.all([
-        this.textRepository.getRandomTextEntries(10, true),
-        this.textRepository.getRandomTextEntries(10, false)
-      ]);
-
-      if (aiTexts.length < 10 || humanTexts.length < 10) {
-        throw new Error('Insufficient text entries to create daily game set');
+      console.log('🚀 Generating fresh content for new game set...');
+      
+      // Generate 10 new content pairs (human text scraped from internet + AI rewritten versions)
+      const { humanTexts, aiTexts } = await this.contentGenerationService.generateContentPairs(10);
+      
+      if (humanTexts.length < 10 || aiTexts.length < 10) {
+        throw new Error('Failed to generate sufficient content pairs for daily game set');
       }
 
-      // Ensure uniqueness by checking for duplicate IDs
       const aiTextIds = aiTexts.map(text => text.id!);
       const humanTextIds = humanTexts.map(text => text.id!);
-      
-      // Check for duplicates within AI texts
-      const uniqueAiIds = [...new Set(aiTextIds)];
-      if (uniqueAiIds.length !== aiTextIds.length) {
-        console.warn('Duplicate AI texts detected, regenerating...');
-        // Try to get more unique texts
-        const moreAiTexts = await this.textRepository.getRandomTextEntries(15, true);
-        const filteredAiTexts = moreAiTexts.filter((text, index, arr) =>
-          arr.findIndex(t => t.id === text.id) === index
-        ).slice(0, 10);
-        
-        if (filteredAiTexts.length < 10) {
-          throw new Error('Insufficient unique AI text entries to create daily game set');
-        }
-        aiTextIds.splice(0, aiTextIds.length, ...filteredAiTexts.map(text => text.id!));
-      }
-      
-      // Check for duplicates within human texts
-      const uniqueHumanIds = [...new Set(humanTextIds)];
-      if (uniqueHumanIds.length !== humanTextIds.length) {
-        console.warn('Duplicate human texts detected, regenerating...');
-        // Try to get more unique texts
-        const moreHumanTexts = await this.textRepository.getRandomTextEntries(15, false);
-        const filteredHumanTexts = moreHumanTexts.filter((text, index, arr) =>
-          arr.findIndex(t => t.id === text.id) === index
-        ).slice(0, 10);
-        
-        if (filteredHumanTexts.length < 10) {
-          throw new Error('Insufficient unique human text entries to create daily game set');
-        }
-        humanTextIds.splice(0, humanTextIds.length, ...filteredHumanTexts.map(text => text.id!));
-      }
+
+      console.log(`✅ Generated ${aiTexts.length} AI texts and ${humanTexts.length} human texts`);
 
       const createDto: CreateDailyGameSetDto = {
         date,
@@ -102,9 +75,12 @@ export class DailyGameService {
         humanTextIds
       };
 
-      return await this.dailyGameSetRepository.createDailyGameSet(createDto);
+      const gameSet = await this.dailyGameSetRepository.createDailyGameSet(createDto);
+      console.log('🎮 Daily game set created successfully!');
+      
+      return gameSet;
     } catch (error) {
-      console.error('Error generating daily game set:', error);
+      console.error('❌ Error generating daily game set:', error);
       return null;
     }
   }

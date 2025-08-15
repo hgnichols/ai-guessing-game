@@ -33,6 +33,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [aiOnLeft, setAiOnLeft] = useState(false);
 
+  // Check if we have proper pairing (AI text based on human text)
+  const hasProperPairing = aiText?.basedOnTextId === humanText?.id;
+
   useEffect(() => {
     setAiOnLeft(Math.random() < 0.5);
   }, [aiText, humanText]);
@@ -40,7 +43,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const handleSelection = async (position: 'left' | 'right') => {
     if (showFeedback || !aiText || !humanText || isLoading) return;
 
-    const selectedText = position === 'left' 
+    const selectedText = position === 'left'
       ? (aiOnLeft ? aiText.content : humanText.content)
       : (aiOnLeft ? humanText.content : aiText.content);
     
@@ -96,6 +99,15 @@ const GameScreen: React.FC<GameScreenProps> = ({
           Which text was written by AI?
         </h2>
 
+        {/* Show pairing information if available */}
+        {hasProperPairing && (
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm text-blue-700 text-center">
+              <strong>Text Pair #{currentRound}:</strong> The AI text below was generated based on the human text shown alongside it.
+            </p>
+          </div>
+        )}
+
         {isLoading ? (
           <div className="text-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
@@ -119,6 +131,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
             />
           </div>
         )}
+
 
         <div className="text-center text-gray-500 mt-4">
           Round {currentRound} of {totalRounds}

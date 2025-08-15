@@ -53,7 +53,7 @@ export class App {
     // Initialize services
     this.textService = new TextService(textRepository);
     this.dailyGameService = new DailyGameService(dailyGameSetRepository, textRepository);
-    this.schedulerService = new SchedulerService(this.dailyGameService, this.textService);
+    this.schedulerService = new SchedulerService(this.dailyGameService);
   }
 
   private setupRoutes(): void {
