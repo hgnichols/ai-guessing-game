@@ -103,7 +103,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
         {hasProperPairing && (
           <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-700 text-center">
-              <strong>Text Pair #{currentRound}:</strong> The AI text below was generated based on the human text shown alongside it.
+              The AI text below was generated based on the human text shown alongside it.
             </p>
           </div>
         )}

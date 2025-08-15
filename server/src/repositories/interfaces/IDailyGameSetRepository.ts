@@ -19,4 +19,5 @@ export interface IDailyGameSetRepository {
   // Utility operations
   getLatestGameSetDate(): Promise<Date | null>;
   cleanupOldGameSets(daysToKeep: number): Promise<number>;
+  getDailyAverageScore(date: Date): Promise<number | null>;
 }

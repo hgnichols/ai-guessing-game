@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Container from '../common/Container';
 import Header from '../layout/Header';
 import Button from '../common/Button';
+import DailyAverageScore from '../common/DailyAverageScore';
 import { UserSelection } from '../../types';
 
 interface ResultsScreenProps {
@@ -114,6 +115,10 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
               {getPerformanceMessage()}
             </p>
           </div>
+
+          {hasPlayedToday && (
+            <DailyAverageScore className="mb-6" />
+          )}
 
           {hasPlayedToday && (
             <div className="text-center mb-8 p-4 bg-blue-50 rounded-lg">

@@ -333,6 +333,43 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
     return result.count;
   }
 
+  async getDailyAverageScore(date: Date): Promise<number | null> {
+    // Get the game set for the specified date
+    const gameSet = await this.getDailyGameSetByDate(date);
+    if (!gameSet) {
+      console.log('No game set found for date:', date);
+      return null;
+    }
+
+    console.log('Found game set:', gameSet.id);
+
+    // Get all user results for this game set
+    const userResults = await this.prisma.userGameResult.findMany({
+      where: {
+        dailyGameSetId: gameSet.id,
+      },
+      select: {
+        score: true,
+        sessionId: true,
+      },
+    });
+
+    console.log('Found user results:', userResults.length);
+    console.log('Scores:', userResults.map(r => ({ score: r.score, sessionId: r.sessionId })));
+
+    if (userResults.length === 0) {
+      return null;
+    }
+
+    // Calculate the average score
+    const totalScore = userResults.reduce((sum, result) => sum + result.score, 0);
+    const averageScore = totalScore / userResults.length;
+
+    console.log('Total score:', totalScore, 'Count:', userResults.length, 'Average:', averageScore);
+
+    return Math.round(averageScore * 100) / 100; // Round to 2 decimal places
+  }
+
   private shuffleArray<T>(array: T[]): T[] {
     const shuffled = [...array];
     for (let i = shuffled.length - 1; i > 0; i--) {

@@ -2,6 +2,7 @@ import React from 'react';
 import Container from '../common/Container';
 import Button from '../common/Button';
 import Header from '../layout/Header';
+import DailyAverageScore from '../common/DailyAverageScore';
 
 interface StartScreenProps {
   onStart: () => void;
@@ -72,6 +73,10 @@ const StartScreen: React.FC<StartScreenProps> = ({
             </p>
           </div>
         </div>
+        
+        {isDailyGame && (
+          <DailyAverageScore className="mb-8" />
+        )}
         
         <div className="text-center">
           <Button

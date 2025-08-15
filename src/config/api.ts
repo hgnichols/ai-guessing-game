@@ -12,6 +12,7 @@ export const API_ENDPOINTS = {
   DAILY_GAME_RESULTS_TODAY: `${API_BASE_URL}/api/daily-game/results/today`,
   DAILY_GAME_NEW_CONTENT: `${API_BASE_URL}/api/daily-game/new-content`,
   DAILY_GAME_SESSION: `${API_BASE_URL}/api/daily-game/session`,
+  DAILY_AVERAGE_SCORE_TODAY: `${API_BASE_URL}/api/daily-game/average-score/today`,
 } as const;
 
 export { API_BASE_URL };

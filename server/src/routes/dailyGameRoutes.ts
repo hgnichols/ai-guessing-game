@@ -198,5 +198,45 @@ export function createDailyGameRoutes(
     }
   });
 
+  // Get daily average score
+  router.get('/average-score/today', async (_req: Request, res: Response) => {
+    try {
+      const averageScore = await dailyGameService.getTodayAverageScore();
+      
+      if (averageScore === null) {
+        res.status(404).json({ error: 'No scores available for today' });
+        return;
+      }
+      
+      res.json({ averageScore });
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // Get daily average score for a specific date
+  router.get('/average-score/date/:date', async (req: Request, res: Response) => {
+    try {
+      const { date } = req.params;
+      const gameDate = new Date(date);
+      
+      if (isNaN(gameDate.getTime())) {
+        res.status(400).json({ error: 'Invalid date format' });
+        return;
+      }
+      
+      const averageScore = await dailyGameService.getDailyAverageScore(gameDate);
+      
+      if (averageScore === null) {
+        res.status(404).json({ error: 'No scores available for this date' });
+        return;
+      }
+      
+      res.json({ averageScore });
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
   return router;
 }

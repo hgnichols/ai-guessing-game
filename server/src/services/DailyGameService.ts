@@ -87,6 +87,12 @@ export class DailyGameService {
 
   async saveUserGameResult(data: CreateUserGameResultDto): Promise<UserGameResult | null> {
     try {
+      console.log('Attempting to save user game result:', {
+        sessionId: data.sessionId,
+        dailyGameSetId: data.dailyGameSetId,
+        score: data.score
+      });
+
       // Check if result already exists
       const existingResult = await this.dailyGameSetRepository.getUserGameResult(
         data.sessionId,
@@ -94,11 +100,15 @@ export class DailyGameService {
       );
 
       if (existingResult) {
+        console.log('Found existing result, returning it:', existingResult);
         // Return existing result instead of creating duplicate
         return existingResult;
       }
 
-      return await this.dailyGameSetRepository.createUserGameResult(data);
+      console.log('No existing result found, creating new one');
+      const newResult = await this.dailyGameSetRepository.createUserGameResult(data);
+      console.log('Created new result:', newResult);
+      return newResult;
     } catch (error) {
       console.error('Error saving user game result:', error);
       return null;
@@ -168,5 +178,16 @@ export class DailyGameService {
     
     // New content is available if there's a latest game set but no user result for it
     return userResult === null;
+  }
+
+  async getDailyAverageScore(date?: Date): Promise<number | null> {
+    const targetDate = date || new Date();
+    targetDate.setHours(0, 0, 0, 0);
+    
+    return await this.dailyGameSetRepository.getDailyAverageScore(targetDate);
+  }
+
+  async getTodayAverageScore(): Promise<number | null> {
+    return await this.getDailyAverageScore();
   }
 }
