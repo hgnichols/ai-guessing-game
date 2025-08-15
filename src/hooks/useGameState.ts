@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
-import { GameState, UserSelection, GameData, DailyGameData, UserGameResult } from '../types';
-import { API_ENDPOINTS, API_BASE_URL } from '../config/api';
+import { GameState, UserSelection, GameData, DailyGameData } from '../types';
+import { API_ENDPOINTS } from '../config/api';
 
 const initialState: GameState = {
   currentRound: 0,
@@ -97,7 +97,7 @@ export const useGameState = () => {
     const sessionId = getSessionId();
     setState(prev => ({ ...prev, sessionId }));
     checkTodayGameStatus(sessionId);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Restore game progress after daily game data is loaded
   useEffect(() => {
@@ -134,8 +134,7 @@ export const useGameState = () => {
     if (state.gameStarted && !state.gameFinished && !state.hasPlayedToday) {
       saveGameProgress(state);
     }
-  }, [state.currentRound, state.score, state.gameStarted, state.gameFinished,
-      state.hasPlayedToday, state.userSelections, state.currentAIText, state.currentHumanText]);
+  }, [state]);
 
   const checkTodayGameStatus = useCallback(async (sessionId: string) => {
     try {

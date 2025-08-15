@@ -12,7 +12,6 @@ function App() {
     resetGame,
     getAccuracy,
     isLoading,
-    checkForNewContent,
     forceRefreshContent,
   } = useGameState();
 
