@@ -171,7 +171,7 @@ export function createDailyGameRoutes(
   });
 
   // Admin routes for scheduler management - PROTECTED
-  router.post('/admin/generate-content', protectAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  router.post('/admin/generate-content', protectAdmin, async (_req: AuthenticatedRequest, res: Response) => {
     try {
       console.log('Admin triggered daily content generation');
       await schedulerService.triggerDailyContentGeneration();
@@ -185,7 +185,7 @@ export function createDailyGameRoutes(
     }
   });
 
-  router.get('/admin/scheduler-status', protectAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  router.get('/admin/scheduler-status', protectAdmin, async (_req: AuthenticatedRequest, res: Response) => {
     try {
       const status = schedulerService.getStatus();
       res.json({

@@ -15,15 +15,15 @@ export class SchedulerService {
       return;
     }
 
-    // Schedule daily content generation at 11:55 PM every day
-    cron.schedule('55 23 * * *', async () => {
+    // Schedule daily content generation at 12:00 AM every day
+    cron.schedule('0 0 * * *', async () => {
       console.log('Starting daily content generation job...');
       await this.generateDailyContent();
     });
 
     this.isRunning = true;
     console.log('Scheduler started successfully');
-    console.log('Daily content generation: 11:55 PM every day');
+    console.log('Daily content generation: 12:00 AM every day');
   }
 
   stop(): void {
@@ -77,7 +77,7 @@ export class SchedulerService {
     return {
       isRunning: this.isRunning,
       nextRuns: this.isRunning ? [
-        'Daily content: 11:55 PM'
+        'Daily content: 12:00 AM'
       ] : []
     };
   }
