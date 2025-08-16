@@ -26,15 +26,22 @@ export class DailyGameService {
     
     // If no game set exists for today, create one
     if (!gameData) {
+      console.log('No game data found for today, creating new game set...');
       const gameSet = await this.generateDailyGameSet(today);
       if (gameSet) {
+        console.log('Game set created, fetching game data...');
         gameData = await this.dailyGameSetRepository.getLatestDailyGameDataByDate(today);
+        
+        // If we still can't get game data after creating a set, there's a serious issue
+        if (!gameData) {
+          console.error('Failed to get game data even after creating new game set for today');
+          // Don't fall back to old data - this would cause the bug you reported
+          return null;
+        }
+      } else {
+        console.error('Failed to create new game set for today');
+        return null;
       }
-    }
-    
-    // If still no game data for today, fall back to latest available
-    if (!gameData) {
-      gameData = await this.dailyGameSetRepository.getLatestGameData();
     }
 
     // If sessionId is provided, check for existing user results

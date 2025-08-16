@@ -203,12 +203,8 @@ export function createDailyGameRoutes(
     try {
       const averageScore = await dailyGameService.getTodayAverageScore();
       
-      if (averageScore === null) {
-        res.status(404).json({ error: 'No scores available for today' });
-        return;
-      }
-      
-      res.json({ averageScore });
+      // Return 0 if no scores available instead of error
+      res.json({ averageScore: averageScore ?? 0 });
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
     }

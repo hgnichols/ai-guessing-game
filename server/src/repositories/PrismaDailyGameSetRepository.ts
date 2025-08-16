@@ -334,8 +334,8 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
   }
 
   async getDailyAverageScore(date: Date): Promise<number | null> {
-    // Get the game set for the specified date
-    const gameSet = await this.getDailyGameSetByDate(date);
+    // Get the latest game set for the specified date
+    const gameSet = await this.getLatestDailyGameSetByDate(date);
     if (!gameSet) {
       console.log('No game set found for date:', date);
       return null;
@@ -358,7 +358,7 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
     console.log('Scores:', userResults.map(r => ({ score: r.score, sessionId: r.sessionId })));
 
     if (userResults.length === 0) {
-      return null;
+      return 0;
     }
 
     // Calculate the average score
