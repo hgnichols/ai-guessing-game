@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { DailyGameService } from '../services/DailyGameService';
 import { SchedulerService } from '../services/SchedulerService';
 import { CreateUserGameResultDto } from '../types/text';
+import { protectAdmin, AuthenticatedRequest } from '../middleware/auth';
 
 export function createDailyGameRoutes(
   dailyGameService: DailyGameService,
@@ -169,21 +170,31 @@ export function createDailyGameRoutes(
     }
   });
 
-  // Admin routes for scheduler management
-  router.post('/admin/generate-content', async (_req: Request, res: Response) => {
+  // Admin routes for scheduler management - PROTECTED
+  router.post('/admin/generate-content', protectAdmin, async (req: AuthenticatedRequest, res: Response) => {
     try {
+      console.log('Admin triggered daily content generation');
       await schedulerService.triggerDailyContentGeneration();
-      res.json({ message: 'Daily content generation triggered successfully' });
+      res.json({
+        message: 'Daily content generation triggered successfully',
+        timestamp: new Date().toISOString()
+      });
     } catch (error) {
+      console.error('Admin content generation failed:', error);
       res.status(500).json({ error: (error as Error).message });
     }
   });
 
-  router.get('/admin/scheduler-status', async (_req: Request, res: Response) => {
+  router.get('/admin/scheduler-status', protectAdmin, async (req: AuthenticatedRequest, res: Response) => {
     try {
       const status = schedulerService.getStatus();
-      res.json(status);
+      res.json({
+        ...status,
+        timestamp: new Date().toISOString(),
+        authenticated: true
+      });
     } catch (error) {
+      console.error('Admin scheduler status check failed:', error);
       res.status(500).json({ error: (error as Error).message });
     }
   });
