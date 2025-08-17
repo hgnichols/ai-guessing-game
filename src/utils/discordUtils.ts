@@ -46,7 +46,10 @@ export async function initializeDiscord(): Promise<boolean> {
       hasClientIdFromEnv: !!process.env.REACT_APP_DISCORD_CLIENT_ID,
       hasClientIdFromUrl: !!urlParams.get('client_id'),
       clientId: clientId ? `${clientId.substring(0, 8)}...` : 'none',
-      urlParams: Object.fromEntries(urlParams.entries())
+      urlParams: Object.fromEntries(urlParams.entries()),
+      userAgent: navigator.userAgent,
+      hostname: window.location.hostname,
+      isInIframe: window !== window.parent
     });
     
     if (!clientId) {
@@ -58,7 +61,14 @@ export async function initializeDiscord(): Promise<boolean> {
     discordSdk = new DiscordSDK(clientId);
     
     console.log('⏳ Waiting for Discord to be ready...');
-    await discordSdk.ready();
+    
+    // Add timeout to Discord ready call
+    const readyPromise = discordSdk.ready();
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Discord SDK ready timeout')), 10000)
+    );
+    
+    await Promise.race([readyPromise, timeoutPromise]);
     console.log('✅ Discord SDK ready!');
     
     console.log('🔐 Starting Discord authorization...');
