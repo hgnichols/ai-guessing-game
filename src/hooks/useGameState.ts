@@ -205,34 +205,54 @@ export const useGameState = () => {
     try {
       const response = await discordFetch(API_ENDPOINTS.RANDOM_TEXTS);
       if (!response.ok) {
-        throw new Error('Failed to fetch game data');
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
+      
+      // Check content type before parsing JSON
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const responseText = await response.text();
+        console.error('Non-JSON response received:', {
+          contentType,
+          responsePreview: responseText.substring(0, 200)
+        });
+        throw new Error(`Expected JSON response, got ${contentType || 'unknown content type'}`);
+      }
+      
       return await response.json();
     } catch (error) {
-      console.error('Error fetching game data:', error);
+      console.error('Error fetching game data:', {
+        error: error,
+        message: error instanceof Error ? error.message : String(error),
+        endpoint: API_ENDPOINTS.RANDOM_TEXTS
+      });
       
-      // If we're in Discord and API calls are blocked, provide fallback data
-      if (error instanceof Error && error.message.includes('Discord CSP blocks')) {
-        console.warn('🚫 Using fallback game data due to Discord CSP restrictions');
-        
-        // Return some fallback game data so the app can still function
-        return {
-          aiText: {
-            id: "discord-fallback-ai",
-            content: "I apologize, but due to Discord's security restrictions, we cannot load fresh content right now. Please configure URL mappings in the Discord Developer Portal to enable full functionality.",
-            isAI: true
-          },
-          humanText: {
-            id: "discord-fallback-human",
-            content: "This is a fallback message. The app is running in limited mode because Discord's Content Security Policy is blocking API calls to the backend server.",
-            isAI: false
-          },
-          totalAITexts: 1,
-          totalHumanTexts: 1
-        };
+      // Handle specific error types
+      if (error instanceof SyntaxError && error.message.includes('Unexpected token')) {
+        console.warn('🚫 Received HTML instead of JSON - Discord proxy URL mapping may not be configured');
+        console.warn('📋 This usually means the Discord proxy is returning a 404 or error page');
+      } else if (error instanceof Error && error.message.includes('Discord CSP blocks')) {
+        console.warn('🚫 Discord CSP is blocking direct API calls');
+      } else if (error instanceof Error && error.message.includes('Discord proxy returned')) {
+        console.warn('🚫 Discord proxy URL is not properly configured');
       }
       
-      return null;
+      // Always provide fallback data in Discord environment
+      console.warn('🔄 Using fallback game data due to API issues');
+      return {
+        aiText: {
+          id: "discord-fallback-ai",
+          content: "Unable to load fresh content. This could be due to Discord's security restrictions or proxy configuration issues. Please check the console for more details.",
+          isAI: true
+        },
+        humanText: {
+          id: "discord-fallback-human",
+          content: "This is fallback content. The app is running in limited mode. To fix this, configure URL mappings in the Discord Developer Portal or check your API server status.",
+          isAI: false
+        },
+        totalAITexts: 1,
+        totalHumanTexts: 1
+      };
     }
   }, []);
 

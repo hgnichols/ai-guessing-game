@@ -77,10 +77,34 @@ export const discordFetch = async (url: string, options: RequestInit = {}): Prom
           credentials: 'omit',
         });
         
-        console.log('✅ Discord proxy call successful:', response.status);
-        return response;
+        console.log('🔍 Discord proxy response:', {
+          status: response.status,
+          statusText: response.statusText,
+          contentType: response.headers.get('content-type'),
+          url: proxyUrl
+        });
+        
+        // Check if the response is actually JSON and not an HTML error page
+        const contentType = response.headers.get('content-type');
+        if (response.ok && contentType && contentType.includes('application/json')) {
+          console.log('✅ Discord proxy call successful with JSON response');
+          return response;
+        } else {
+          // Response is not JSON (likely HTML error page)
+          const responseText = await response.text();
+          console.log('❌ Discord proxy returned non-JSON response:', {
+            status: response.status,
+            contentType: contentType,
+            responsePreview: responseText.substring(0, 200) + '...'
+          });
+          throw new Error(`Discord proxy returned ${response.status} with non-JSON content`);
+        }
       } catch (proxyError) {
-        console.log('❌ Discord proxy failed:', proxyError);
+        console.log('❌ Discord proxy failed:', {
+          error: proxyError,
+          message: proxyError instanceof Error ? proxyError.message : String(proxyError),
+          proxyUrl: proxyUrl
+        });
         // Fall through to error handling
       }
     }
