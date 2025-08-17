@@ -1,11 +1,14 @@
 import React, { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useGameState } from './hooks/useGameState';
 import { useDiscordIntegration } from './hooks/useDiscordIntegration';
 import StartScreen from './components/screens/StartScreen';
 import GameScreen from './components/screens/GameScreen';
 import ResultsScreen from './components/screens/ResultsScreen';
+import TermsOfService from './components/screens/TermsOfService';
+import PrivacyPolicy from './components/screens/PrivacyPolicy';
 
-function App() {
+function GameApp() {
   const {
     state,
     startGame,
@@ -165,6 +168,18 @@ function App() {
       )}
       {renderScreen()}
     </div>
+  );
+}
+
+function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/" element={<GameApp />} />
+        <Route path="/terms-of-service" element={<TermsOfService />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+      </Routes>
+    </Router>
   );
 }
 
