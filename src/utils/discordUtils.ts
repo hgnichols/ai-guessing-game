@@ -38,16 +38,26 @@ export async function initializeDiscord(): Promise<boolean> {
     const urlParams = new URLSearchParams(window.location.search);
     const clientId = process.env.REACT_APP_DISCORD_CLIENT_ID || urlParams.get('client_id');
     
+    console.log('🔍 Discord initialization debug:', {
+      hasClientIdFromEnv: !!process.env.REACT_APP_DISCORD_CLIENT_ID,
+      hasClientIdFromUrl: !!urlParams.get('client_id'),
+      clientId: clientId ? `${clientId.substring(0, 8)}...` : 'none',
+      urlParams: Object.fromEntries(urlParams.entries())
+    });
+    
     if (!clientId) {
       console.warn('Discord client ID not found, Discord features disabled');
       return false;
     }
 
+    console.log('🎮 Creating Discord SDK instance...');
     discordSdk = new DiscordSDK(clientId);
     
-    // Wait for Discord to be ready
+    console.log('⏳ Waiting for Discord to be ready...');
     await discordSdk.ready();
+    console.log('✅ Discord SDK ready!');
     
+    console.log('🔐 Starting Discord authorization...');
     // Authenticate with Discord
     const authResponse = await discordSdk.commands.authorize({
       client_id: clientId,
@@ -57,31 +67,42 @@ export async function initializeDiscord(): Promise<boolean> {
       scope: ['identify', 'guilds'],
     });
 
-    // Exchange code for access token (you'll need to implement this on your backend)
-    // For now, we'll just get basic user info
-    console.log('Discord authorization successful:', authResponse.code ? 'Code received' : 'No code');
+    console.log('Discord authorization response:', {
+      hasCode: !!authResponse.code,
+      code: authResponse.code ? `${authResponse.code.substring(0, 8)}...` : 'none'
+    });
     
     isDiscordEnvironment = true;
     
+    console.log('👤 Getting user authentication...');
     // Get user info (Discord SDK provides user info after authentication)
     const authResult = await discordSdk.commands.authenticate({
       access_token: null, // Will be handled by Discord
     });
     
     discordUser = authResult.user;
+    console.log('User authenticated:', {
+      id: discordUser?.id,
+      username: discordUser?.username,
+      globalName: discordUser?.global_name
+    });
     
     // Get guild and channel info from the context
     try {
+      console.log('🏰 Getting guild/channel info...');
       const participants = await discordSdk.commands.getInstanceConnectedParticipants();
       console.log('Connected participants:', participants);
       // Extract guild/channel info from context if available
       discordGuild = { id: 'unknown' }; // Placeholder - actual implementation depends on your needs
       discordChannel = { id: 'unknown' }; // Placeholder - actual implementation depends on your needs
     } catch (error) {
-      console.warn('Could not get guild/channel info:', error);
+      console.warn('Could not get guild/channel info:', {
+        error: error,
+        message: error instanceof Error ? error.message : String(error)
+      });
     }
     
-    console.log('Discord SDK initialized successfully', {
+    console.log('✅ Discord SDK initialized successfully', {
       user: discordUser,
       guild: discordGuild,
       channel: discordChannel,
@@ -89,7 +110,11 @@ export async function initializeDiscord(): Promise<boolean> {
     
     return true;
   } catch (error) {
-    console.error('Failed to initialize Discord SDK:', error);
+    console.error('❌ Failed to initialize Discord SDK:', {
+      error: error,
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    });
     return false;
   }
 }
@@ -186,7 +211,15 @@ export async function updateDiscordActivity(activity: {
       },
     });
   } catch (error) {
-    console.error('Failed to update Discord activity:', error);
+    console.error('Failed to update Discord activity:', {
+      error: error,
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      activity: activity,
+      hasDiscordSdk: !!discordSdk,
+      isDiscordEnvironment: isDiscordEnvironment
+    });
+    throw error; // Re-throw to see the error in the calling code
   }
 }
 

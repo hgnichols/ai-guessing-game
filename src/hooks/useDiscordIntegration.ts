@@ -57,7 +57,18 @@ export function useDiscordIntegration(): DiscordIntegration {
 
   const updateActivity = async (activity: any) => {
     if (hasDiscordFeatures()) {
-      await updateDiscordActivity(activity);
+      try {
+        await updateDiscordActivity(activity);
+      } catch (error) {
+        console.error('Discord activity update failed in hook:', {
+          error: error,
+          message: error instanceof Error ? error.message : String(error),
+          activity: activity,
+          sessionId: sessionId,
+          userDisplayName: userDisplayName,
+          isDiscordReady: isDiscordReady
+        });
+      }
     }
   };
 

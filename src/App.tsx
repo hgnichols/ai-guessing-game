@@ -58,7 +58,26 @@ function App() {
       }
     };
 
-    updateActivity().catch(console.error);
+    updateActivity().catch((error) => {
+      console.error('Failed to update Discord activity in App:', {
+        error: error,
+        message: error instanceof Error ? error.message : String(error),
+        gameState: {
+          gameStarted: state.gameStarted,
+          gameFinished: state.gameFinished,
+          currentRound: state.currentRound,
+          totalRounds: state.totalRounds,
+          score: state.score
+        },
+        discordState: {
+          isDiscordEnvironment: discord.isDiscordEnvironment,
+          isDiscordReady: discord.isDiscordReady,
+          hasUser: !!discord.discordUser,
+          userDisplayName: discord.userDisplayName,
+          sessionId: discord.sessionId
+        }
+      });
+    });
   }, [state.gameStarted, state.gameFinished, state.currentRound, state.totalRounds, state.score, discord, getAccuracy]);
 
   // Render the appropriate screen based on game state
