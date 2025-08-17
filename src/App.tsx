@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useGameState } from './hooks/useGameState';
+import { useDiscordIntegration } from './hooks/useDiscordIntegration';
 import StartScreen from './components/screens/StartScreen';
 import GameScreen from './components/screens/GameScreen';
 import ResultsScreen from './components/screens/ResultsScreen';
@@ -14,6 +15,51 @@ function App() {
     isLoading,
     forceRefreshContent,
   } = useGameState();
+
+  // Discord integration (only active when running in Discord)
+  const discord = useDiscordIntegration();
+
+  // Update Discord activity based on game state
+  useEffect(() => {
+    if (!discord.isDiscordEnvironment) return;
+
+    const updateActivity = async () => {
+      if (state.gameStarted && !state.gameFinished) {
+        // Game in progress
+        await discord.updateActivity({
+          details: `Playing AI vs Human Game`,
+          state: `Round ${state.currentRound}/${state.totalRounds} • Score: ${state.score}`,
+          largeImageKey: 'game-logo',
+          largeImageText: 'AI Guessing Game',
+          smallImageKey: 'playing',
+          smallImageText: 'In Game',
+        });
+      } else if (state.gameFinished) {
+        // Game completed
+        const accuracy = getAccuracy();
+        await discord.updateActivity({
+          details: `Completed AI vs Human Game`,
+          state: `Score: ${state.score}/${state.totalRounds} (${accuracy}% accuracy)`,
+          largeImageKey: 'game-logo',
+          largeImageText: 'AI Guessing Game',
+          smallImageKey: 'completed',
+          smallImageText: 'Game Complete',
+        });
+      } else {
+        // Waiting to start
+        await discord.updateActivity({
+          details: `AI vs Human Guessing Game`,
+          state: `Ready to play`,
+          largeImageKey: 'game-logo',
+          largeImageText: 'AI Guessing Game',
+          smallImageKey: 'waiting',
+          smallImageText: 'Ready to Play',
+        });
+      }
+    };
+
+    updateActivity().catch(console.error);
+  }, [state.gameStarted, state.gameFinished, state.currentRound, state.totalRounds, state.score, discord, getAccuracy]);
 
   // Render the appropriate screen based on game state
   const renderScreen = () => {
@@ -87,6 +133,12 @@ function App() {
 
   return (
     <div className="App">
+      {/* Show Discord user info if available */}
+      {discord.isDiscordEnvironment && discord.discordUser && (
+        <div className="discord-header bg-indigo-600 text-white px-4 py-2 text-sm">
+          🎮 Playing as {discord.userDisplayName} in Discord
+        </div>
+      )}
       {renderScreen()}
     </div>
   );

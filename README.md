@@ -2,6 +2,8 @@
 
 A React TypeScript frontend with Node.js/Express backend that challenges users to distinguish between AI-generated and human-written text. Features a clean architecture with database abstraction for easy provider switching.
 
+**🎮 Now Available as a Discord Activity!** Play directly in Discord channels while maintaining full web functionality.
+
 ## 🏗️ Architecture Overview
 
 ```
@@ -60,6 +62,26 @@ ai-guessing-game/
 This will start:
 - Frontend: http://localhost:3000
 - Backend API: http://localhost:3001
+
+## 🎮 Discord Activity
+
+This game can be played as a Discord Activity! Users can play directly within Discord channels using an embedded iframe.
+
+### Quick Discord Setup
+
+1. **Set up Discord Application**: Follow the [Discord Activity Setup Guide](DISCORD_ACTIVITY_SETUP.md)
+2. **Configure Environment**: Add your Discord Client ID to `.env`
+3. **Deploy**: Discord Activities require HTTPS deployment
+4. **Test**: The game automatically detects Discord environment and enables Discord features
+
+### Discord Features
+
+- **Automatic Detection**: Only activates Discord features when running in Discord
+- **User Integration**: Shows Discord username and updates activity status
+- **Seamless Experience**: Full game functionality preserved in Discord iframe
+- **Web Compatibility**: Normal web functionality unaffected
+
+For detailed setup instructions, see [DISCORD_ACTIVITY_SETUP.md](DISCORD_ACTIVITY_SETUP.md).
 
 ## 🎮 How to Play
 

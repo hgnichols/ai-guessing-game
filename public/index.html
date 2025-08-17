@@ -10,6 +10,23 @@
       content="Can you tell the difference between AI-generated and human-written text? Test your skills in this interactive guessing game!"
     />
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+    
+    <!-- Discord Activity Configuration -->
+    <meta name="discord:activity" content="true" />
+    <meta name="discord:activity:name" content="AI Guessing Game" />
+    <meta name="discord:activity:description" content="Can you tell the difference between AI and human writing?" />
+    
+    <!-- Content Security Policy for Discord iframe (development-friendly) -->
+    <!-- Note: frame-ancestors must be set via HTTP headers, not meta tags -->
+    <meta http-equiv="Content-Security-Policy" content="
+      default-src 'self' http://localhost:* https://discord.com https://*.discord.com https://*.discordapp.com;
+      script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:* https://discord.com https://*.discord.com;
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+      font-src 'self' https://fonts.gstatic.com;
+      img-src 'self' data: http: https: blob:;
+      connect-src 'self' http://localhost:* https://discord.com https://*.discord.com https://*.discordapp.com ws://localhost:* wss://localhost:* ws: wss:;
+    ">
+    
     <!--
       manifest.json provides metadata used when your web app is installed on a
       user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
