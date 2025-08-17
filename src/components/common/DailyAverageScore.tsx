@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { API_ENDPOINTS } from '../../config/api';
+import { discordFetch } from '../../utils/discordApi';
 
 interface DailyAverageScoreProps {
   className?: string;
@@ -13,15 +14,26 @@ const DailyAverageScore: React.FC<DailyAverageScoreProps> = ({ className = '' })
     const fetchDailyAverageScore = async () => {
       setIsLoading(true);
       try {
-        const response = await fetch(API_ENDPOINTS.DAILY_AVERAGE_SCORE_TODAY);
+        const response = await discordFetch(API_ENDPOINTS.DAILY_AVERAGE_SCORE_TODAY);
         if (response.ok) {
-          const data = await response.json();
-          setDailyAverageScore(data.averageScore);
+          // Check content type before parsing JSON
+          const contentType = response.headers.get('content-type');
+          if (contentType && contentType.includes('application/json')) {
+            const data = await response.json();
+            setDailyAverageScore(data.averageScore);
+          } else {
+            console.warn('Daily average score API returned non-JSON response');
+            setDailyAverageScore(null);
+          }
         } else {
           setDailyAverageScore(null);
         }
       } catch (error) {
-        console.error('Error fetching daily average score:', error);
+        console.error('Error fetching daily average score:', {
+          error: error,
+          message: error instanceof Error ? error.message : String(error),
+          endpoint: API_ENDPOINTS.DAILY_AVERAGE_SCORE_TODAY
+        });
         setDailyAverageScore(null);
       } finally {
         setIsLoading(false);
