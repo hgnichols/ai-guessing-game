@@ -58,34 +58,62 @@ export async function initializeDiscord(): Promise<boolean> {
     console.log('✅ Discord SDK ready!');
     
     console.log('🔐 Starting Discord authorization...');
-    // Authenticate with Discord
-    const authResponse = await discordSdk.commands.authorize({
-      client_id: clientId,
-      response_type: 'code',
-      state: '',
-      prompt: 'none',
-      scope: ['identify', 'guilds'],
-    });
+    
+    // For Discord Activities, we need to authenticate differently
+    // First, try to authenticate without explicit authorization
+    try {
+      console.log('👤 Attempting direct authentication...');
+      const authResult = await discordSdk.commands.authenticate({
+        access_token: null, // Let Discord handle this
+      });
+      
+      discordUser = authResult.user;
+      console.log('✅ User authenticated directly:', {
+        id: discordUser?.id,
+        username: discordUser?.username,
+        globalName: discordUser?.global_name
+      });
+      
+      isDiscordEnvironment = true;
+    } catch (directAuthError) {
+      console.log('Direct auth failed, trying authorization flow...');
+      
+      // If direct auth fails, try the authorization flow with minimal scopes
+      try {
+        const authResponse = await discordSdk.commands.authorize({
+          client_id: clientId,
+          response_type: 'code',
+          state: '',
+          prompt: 'none',
+          scope: ['identify'], // Reduced scope - only identity
+        });
 
-    console.log('Discord authorization response:', {
-      hasCode: !!authResponse.code,
-      code: authResponse.code ? `${authResponse.code.substring(0, 8)}...` : 'none'
-    });
-    
-    isDiscordEnvironment = true;
-    
-    console.log('👤 Getting user authentication...');
-    // Get user info (Discord SDK provides user info after authentication)
-    const authResult = await discordSdk.commands.authenticate({
-      access_token: null, // Will be handled by Discord
-    });
-    
-    discordUser = authResult.user;
-    console.log('User authenticated:', {
-      id: discordUser?.id,
-      username: discordUser?.username,
-      globalName: discordUser?.global_name
-    });
+        console.log('Discord authorization response:', {
+          hasCode: !!authResponse.code,
+          code: authResponse.code ? `${authResponse.code.substring(0, 8)}...` : 'none'
+        });
+        
+        // Now authenticate with the authorization
+        const authResult = await discordSdk.commands.authenticate({
+          access_token: null,
+        });
+        
+        discordUser = authResult.user;
+        console.log('✅ User authenticated via authorization:', {
+          id: discordUser?.id,
+          username: discordUser?.username,
+          globalName: discordUser?.global_name
+        });
+        
+        isDiscordEnvironment = true;
+      } catch (authFlowError) {
+        console.error('Both authentication methods failed:', {
+          directAuthError: directAuthError,
+          authFlowError: authFlowError
+        });
+        throw authFlowError;
+      }
+    }
     
     // Get guild and channel info from the context
     try {
@@ -200,25 +228,50 @@ export async function updateDiscordActivity(activity: {
   smallImageText?: string;
 }): Promise<void> {
   if (!hasDiscordFeatures() || !discordSdk) {
+    console.log('Discord features not available, skipping activity update');
+    return;
+  }
+
+  // Check if we have a valid user (indicating successful authentication)
+  if (!discordUser) {
+    console.warn('Discord user not authenticated, skipping activity update');
     return;
   }
 
   try {
+    console.log('🎮 Updating Discord activity:', activity);
     await discordSdk.commands.setActivity({
       activity: {
         type: 0, // Playing
         ...activity,
       },
     });
+    console.log('✅ Discord activity updated successfully');
   } catch (error) {
+    // Handle specific Discord error codes
+    if (error && typeof error === 'object' && 'code' in error) {
+      const discordError = error as { code: number; message: string };
+      
+      if (discordError.code === 4006) {
+        console.error('❌ Discord authentication failed - Activities may not be properly configured');
+        console.error('This usually means:');
+        console.error('1. The Discord application is not configured for Activities');
+        console.error('2. The app is not running in a proper Discord Activity context');
+        console.error('3. Authentication scopes are insufficient');
+        return; // Don't throw for auth errors, just log and continue
+      }
+    }
+    
     // Properly serialize the error for Discord's logging system
     const errorDetails = {
       name: error instanceof Error ? error.name : 'Unknown',
       message: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
+      code: error && typeof error === 'object' && 'code' in error ? error.code : undefined,
       activity: JSON.stringify(activity),
       hasDiscordSdk: !!discordSdk,
-      isDiscordEnvironment: isDiscordEnvironment
+      isDiscordEnvironment: isDiscordEnvironment,
+      hasDiscordUser: !!discordUser
     };
     
     console.error('Failed to update Discord activity:', errorDetails);

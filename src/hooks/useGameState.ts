@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { GameState, UserSelection, GameData, DailyGameData } from '../types';
 import { API_ENDPOINTS } from '../config/api';
+import { discordFetch } from '../utils/discordApi';
 
 const initialState: GameState = {
   currentRound: 0,
@@ -139,7 +140,7 @@ export const useGameState = () => {
   const checkTodayGameStatus = useCallback(async (sessionId: string) => {
     try {
       setIsLoading(true);
-      const response = await fetch(API_ENDPOINTS.DAILY_GAME_TODAY, {
+      const response = await discordFetch(API_ENDPOINTS.DAILY_GAME_TODAY, {
         headers: {
           'x-session-id': sessionId
         }
@@ -188,12 +189,13 @@ export const useGameState = () => {
   const fetchGameData = useCallback(async (): Promise<GameData | null> => {
     // Legacy method for backward compatibility
     try {
-      const response = await fetch(API_ENDPOINTS.RANDOM_TEXTS);
+      const response = await discordFetch(API_ENDPOINTS.RANDOM_TEXTS);
       if (!response.ok) {
         throw new Error('Failed to fetch game data');
       }
       return await response.json();
     } catch (error) {
+      console.error('Error fetching game data:', error);
       return null;
     }
   }, []);
@@ -289,7 +291,7 @@ export const useGameState = () => {
       try {
         const accuracy = Math.round((newScore / state.totalRounds) * 100);
         
-        await fetch(API_ENDPOINTS.DAILY_GAME_RESULTS, {
+        await discordFetch(API_ENDPOINTS.DAILY_GAME_RESULTS, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -379,7 +381,7 @@ export const useGameState = () => {
     
     setIsLoading(true);
     try {
-      const response = await fetch(API_ENDPOINTS.DAILY_GAME_NEW_CONTENT, {
+      const response = await discordFetch(API_ENDPOINTS.DAILY_GAME_NEW_CONTENT, {
         headers: {
           'x-session-id': state.sessionId
         }
@@ -410,7 +412,7 @@ export const useGameState = () => {
     setIsLoading(true);
     try {
       // First check if there's actually new content available
-      const response = await fetch(API_ENDPOINTS.DAILY_GAME_NEW_CONTENT, {
+      const response = await discordFetch(API_ENDPOINTS.DAILY_GAME_NEW_CONTENT, {
         headers: {
           'x-session-id': state.sessionId
         }

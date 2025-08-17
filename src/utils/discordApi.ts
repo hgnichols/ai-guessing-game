@@ -15,15 +15,37 @@ export const discordFetch = async (url: string, options: RequestInit = {}): Prom
   }
 
   try {
-    // Try to use Discord SDK's fetch if available
+    console.log('🌐 Discord environment detected, making API call:', url);
+    
+    // For Discord Activities, we need to use the Discord SDK's fetch method
+    // or configure URL mappings in the Discord Developer Portal
     const discordSdk = (window as any).discordSdk;
+    
     if (discordSdk && discordSdk.commands && discordSdk.commands.getInstanceConnectedParticipants) {
-      // Discord SDK is available, but we need to use a different approach
-      // For now, fall back to regular fetch and let Discord handle CSP
-      console.log('Discord environment detected, attempting API call:', url);
+      console.log('🔗 Using Discord SDK for API call');
+      
+      // Try to use Discord's proxy system
+      // Discord Activities can make requests through Discord's proxy
+      // The URL needs to be mapped in Discord Developer Portal
+      
+      // For now, try the direct approach with proper headers
+      const response = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'Discord-Activity',
+          ...options.headers,
+        },
+        mode: 'cors',
+        credentials: 'omit', // Don't send credentials in Discord environment
+      });
+      
+      console.log('✅ Discord API call successful:', response.status);
+      return response;
     }
     
-    // Use regular fetch - Discord should handle this through URL mappings
+    // Fallback to regular fetch
+    console.log('⚠️ Discord SDK not fully available, using regular fetch');
     return fetch(url, {
       ...options,
       headers: {
@@ -32,7 +54,11 @@ export const discordFetch = async (url: string, options: RequestInit = {}): Prom
       },
     });
   } catch (error) {
-    console.error('Discord API call failed:', error);
+    console.error('❌ Discord API call failed:', {
+      url,
+      error: error,
+      message: error instanceof Error ? error.message : String(error)
+    });
     throw error;
   }
 };
