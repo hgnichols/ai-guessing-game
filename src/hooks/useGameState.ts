@@ -181,6 +181,20 @@ export const useGameState = () => {
       }
     } catch (error) {
       console.error('Error checking today game status:', error);
+      
+      // If we're in Discord and API calls are blocked, show a helpful message
+      if (error instanceof Error && error.message.includes('Discord CSP blocks')) {
+        console.warn('🚫 Discord CSP is blocking API calls. The app will work in limited mode.');
+        console.warn('📋 To fix this, configure URL mappings in Discord Developer Portal');
+        
+        // Set a fallback state so the app doesn't break completely
+        setState(prev => ({
+          ...prev,
+          dailyGameData: undefined,
+          hasPlayedToday: false,
+          gameFinished: false,
+        }));
+      }
     } finally {
       setIsLoading(false);
     }
@@ -196,6 +210,28 @@ export const useGameState = () => {
       return await response.json();
     } catch (error) {
       console.error('Error fetching game data:', error);
+      
+      // If we're in Discord and API calls are blocked, provide fallback data
+      if (error instanceof Error && error.message.includes('Discord CSP blocks')) {
+        console.warn('🚫 Using fallback game data due to Discord CSP restrictions');
+        
+        // Return some fallback game data so the app can still function
+        return {
+          aiText: {
+            id: "discord-fallback-ai",
+            content: "I apologize, but due to Discord's security restrictions, we cannot load fresh content right now. Please configure URL mappings in the Discord Developer Portal to enable full functionality.",
+            isAI: true
+          },
+          humanText: {
+            id: "discord-fallback-human",
+            content: "This is a fallback message. The app is running in limited mode because Discord's Content Security Policy is blocking API calls to the backend server.",
+            isAI: false
+          },
+          totalAITexts: 1,
+          totalHumanTexts: 1
+        };
+      }
+      
       return null;
     }
   }, []);

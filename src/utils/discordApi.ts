@@ -44,20 +44,56 @@ export const discordFetch = async (url: string, options: RequestInit = {}): Prom
       return response;
     }
     
-    // Fallback to regular fetch
-    console.log('⚠️ Discord SDK not fully available, using regular fetch');
-    return fetch(url, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-    });
+    // Discord SDK not fully available - CSP will block direct calls
+    console.log('⚠️ Discord SDK not fully available, CSP will block direct API calls');
+    console.log('🔄 Attempting workaround using Discord proxy domain...');
+    
+    // Try to construct a Discord proxy URL
+    // Discord Activities get a unique subdomain like: https://1406709741341900921.discordsays.com/
+    const urlParams = new URLSearchParams(window.location.search);
+    const clientId = process.env.REACT_APP_DISCORD_CLIENT_ID || urlParams.get('client_id');
+    
+    if (clientId) {
+      // Try to use Discord's proxy domain
+      const discordProxyBase = `https://${clientId}.discordsays.com`;
+      
+      // Convert external URL to proxy path
+      // https://ai-guessing-game-production.up.railway.app/api/text/game/random-texts
+      // becomes: https://1406709741341900921.discordsays.com/api/text/game/random-texts
+      const urlObj = new URL(url);
+      const proxyUrl = `${discordProxyBase}${urlObj.pathname}${urlObj.search}`;
+      
+      console.log('🔗 Trying Discord proxy URL:', proxyUrl);
+      
+      try {
+        const response = await fetch(proxyUrl, {
+          ...options,
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': 'Discord-Activity',
+            ...options.headers,
+          },
+          mode: 'cors',
+          credentials: 'omit',
+        });
+        
+        console.log('✅ Discord proxy call successful:', response.status);
+        return response;
+      } catch (proxyError) {
+        console.log('❌ Discord proxy failed:', proxyError);
+        // Fall through to error handling
+      }
+    }
+    
+    // If all else fails, throw a descriptive error
+    throw new Error(`Discord CSP blocks direct API calls. Please configure URL mappings in Discord Developer Portal for: ${url}`);
+    
   } catch (error) {
     console.error('❌ Discord API call failed:', {
       url,
       error: error,
-      message: error instanceof Error ? error.message : String(error)
+      message: error instanceof Error ? error.message : String(error),
+      solution: 'Configure URL mappings in Discord Developer Portal or use Discord proxy domain'
     });
     throw error;
   }
