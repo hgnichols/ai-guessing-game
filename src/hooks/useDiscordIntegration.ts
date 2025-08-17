@@ -60,14 +60,19 @@ export function useDiscordIntegration(): DiscordIntegration {
       try {
         await updateDiscordActivity(activity);
       } catch (error) {
-        console.error('Discord activity update failed in hook:', {
-          error: error,
+        // Properly serialize the error for Discord's logging system
+        const errorDetails = {
+          name: error instanceof Error ? error.name : 'Unknown',
           message: error instanceof Error ? error.message : String(error),
-          activity: activity,
+          stack: error instanceof Error ? error.stack : undefined,
+          activity: JSON.stringify(activity),
           sessionId: sessionId,
           userDisplayName: userDisplayName,
           isDiscordReady: isDiscordReady
-        });
+        };
+        
+        console.error('Discord activity update failed in hook:', errorDetails);
+        console.error('Raw error object:', error);
       }
     }
   };

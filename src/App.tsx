@@ -59,9 +59,11 @@ function App() {
     };
 
     updateActivity().catch((error) => {
-      console.error('Failed to update Discord activity in App:', {
-        error: error,
+      // Properly serialize the error for Discord's logging system
+      const errorDetails = {
+        name: error instanceof Error ? error.name : 'Unknown',
         message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
         gameState: {
           gameStarted: state.gameStarted,
           gameFinished: state.gameFinished,
@@ -76,7 +78,10 @@ function App() {
           userDisplayName: discord.userDisplayName,
           sessionId: discord.sessionId
         }
-      });
+      };
+      
+      console.error('Failed to update Discord activity in App:', errorDetails);
+      console.error('Raw error object:', error);
     });
   }, [state.gameStarted, state.gameFinished, state.currentRound, state.totalRounds, state.score, discord, getAccuracy]);
 

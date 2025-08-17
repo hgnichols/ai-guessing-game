@@ -211,14 +211,18 @@ export async function updateDiscordActivity(activity: {
       },
     });
   } catch (error) {
-    console.error('Failed to update Discord activity:', {
-      error: error,
+    // Properly serialize the error for Discord's logging system
+    const errorDetails = {
+      name: error instanceof Error ? error.name : 'Unknown',
       message: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
-      activity: activity,
+      activity: JSON.stringify(activity),
       hasDiscordSdk: !!discordSdk,
       isDiscordEnvironment: isDiscordEnvironment
-    });
+    };
+    
+    console.error('Failed to update Discord activity:', errorDetails);
+    console.error('Raw error object:', error);
     throw error; // Re-throw to see the error in the calling code
   }
 }
