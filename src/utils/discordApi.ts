@@ -16,11 +16,19 @@ export const discordFetch = async (url: string, options: RequestInit = {}): Prom
   try {
     console.log('🌐 Discord environment detected, making API call:', url);
     
+    // Debug Discord SDK state
+    const discordSdk = getDiscordSDK();
+    const hasFeatures = hasDiscordFeatures();
+    console.log('🔍 Discord SDK Debug:', {
+      hasDiscordFeatures: hasFeatures,
+      discordSdkExists: !!discordSdk,
+      isRunningInDiscord: isRunningInDiscord()
+    });
+    
     // For Discord Activities, we need to use the Discord SDK's fetch method
     // or configure URL mappings in the Discord Developer Portal
     // Check if Discord SDK is properly initialized using the correct function
-    const discordSdk = getDiscordSDK();
-    if (hasDiscordFeatures() && discordSdk) {
+    if (hasFeatures && discordSdk) {
       console.log('🔗 Using Discord SDK for API call');
       
       // Try to use Discord's proxy system

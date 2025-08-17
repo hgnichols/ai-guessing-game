@@ -13,7 +13,7 @@ let discordChannel: any = null;
 export function isRunningInDiscord(): boolean {
   // Check for Discord-specific URL parameters or iframe context
   const urlParams = new URLSearchParams(window.location.search);
-  const hasDiscordParams = urlParams.has('frame_id') || urlParams.has('instance_id');
+  const hasDiscordParams = urlParams.has('frame_id') || urlParams.has('instance_id') || urlParams.has('client_id');
   
   // Check if we're in an iframe (Discord Activities run in iframes)
   const isInIframe = window !== window.parent;
@@ -21,7 +21,11 @@ export function isRunningInDiscord(): boolean {
   // Check for Discord-specific user agent or other indicators
   const hasDiscordUserAgent = navigator.userAgent.includes('Discord');
   
-  return hasDiscordParams || (isInIframe && hasDiscordUserAgent);
+  // Check for Discord-specific domains
+  const isDiscordDomain = window.location.hostname.includes('discordsays.com') ||
+                         window.location.hostname.includes('discord.com');
+  
+  return hasDiscordParams || isDiscordDomain || (isInIframe && hasDiscordUserAgent);
 }
 
 /**
@@ -60,7 +64,7 @@ export async function initializeDiscord(): Promise<boolean> {
     console.log('🔐 Starting Discord authorization...');
     
     // For Discord Activities, we need to authenticate differently
-    // First, try to authenticate without explicit authorization
+    // First, try to authenticate without explicit authorization (for embedded activities)
     try {
       console.log('👤 Attempting direct authentication...');
       const authResult = await discordSdk.commands.authenticate({
@@ -85,7 +89,7 @@ export async function initializeDiscord(): Promise<boolean> {
           response_type: 'code',
           state: '',
           prompt: 'none',
-          scope: ['identify'], // Reduced scope - only identity
+          scope: ['identify'], // Minimal scope for Activities
         });
 
         console.log('Discord authorization response:', {
@@ -93,7 +97,7 @@ export async function initializeDiscord(): Promise<boolean> {
           code: authResponse.code ? `${authResponse.code.substring(0, 8)}...` : 'none'
         });
         
-        // Now authenticate with the authorization
+        // Now authenticate with the authorization code
         const authResult = await discordSdk.commands.authenticate({
           access_token: null,
         });
@@ -111,7 +115,27 @@ export async function initializeDiscord(): Promise<boolean> {
           directAuthError: directAuthError,
           authFlowError: authFlowError
         });
-        throw authFlowError;
+        
+        // For Activities, we might still be able to get basic info without full auth
+        try {
+          console.log('Attempting to get basic activity context...');
+          const participants = await discordSdk.commands.getInstanceConnectedParticipants();
+          if (participants && participants.participants && participants.participants.length > 0) {
+            // Use the first participant as the current user (common in single-user activities)
+            discordUser = participants.participants[0];
+            console.log('✅ Got user from activity context:', {
+              id: discordUser?.id,
+              username: discordUser?.username,
+              globalName: discordUser?.global_name
+            });
+            isDiscordEnvironment = true;
+          } else {
+            throw new Error('No participants found in activity context');
+          }
+        } catch (contextError) {
+          console.error('Failed to get activity context:', contextError);
+          throw authFlowError;
+        }
       }
     }
     

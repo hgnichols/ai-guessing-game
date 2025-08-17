@@ -21,11 +21,32 @@
       ]
     },
     {
+      "source": "/discord-activity-manifest.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordapp.com; connect-src 'self' http://localhost:* https://discord.com https://*.discord.com https://*.discordapp.com https://ai-guessing-game-production.up.railway.app ws://localhost:* wss://localhost:* ws: wss:"
+          "value": "frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordapp.com https://*.discordsays.com; connect-src 'self' http://localhost:* https://discord.com https://*.discord.com https://*.discordapp.com https://*.discordsays.com https://ai-guessing-game-production.up.railway.app ws://localhost:* wss://localhost:* ws: wss:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://discord.com https://*.discord.com; style-src 'self' 'unsafe-inline'"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "ALLOWALL"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
         }
       ]
     }
