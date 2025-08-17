@@ -182,19 +182,8 @@ export const useGameState = () => {
     } catch (error) {
       console.error('Error checking today game status:', error);
       
-      // If we're in Discord and API calls are blocked, show a helpful message
-      if (error instanceof Error && error.message.includes('Discord CSP blocks')) {
-        console.warn('🚫 Discord CSP is blocking API calls. The app will work in limited mode.');
-        console.warn('📋 To fix this, configure URL mappings in Discord Developer Portal');
-        
-        // Set a fallback state so the app doesn't break completely
-        setState(prev => ({
-          ...prev,
-          dailyGameData: undefined,
-          hasPlayedToday: false,
-          gameFinished: false,
-        }));
-      }
+      // Log detailed error information without masking the error
+      console.error('Failed to check today game status - no fallback provided');
     } finally {
       setIsLoading(false);
     }
@@ -227,7 +216,7 @@ export const useGameState = () => {
         endpoint: API_ENDPOINTS.RANDOM_TEXTS
       });
       
-      // Handle specific error types
+      // Handle specific error types with detailed logging
       if (error instanceof SyntaxError && error.message.includes('Unexpected token')) {
         console.warn('🚫 Received HTML instead of JSON - Discord proxy URL mapping may not be configured');
         console.warn('📋 This usually means the Discord proxy is returning a 404 or error page');
@@ -237,22 +226,7 @@ export const useGameState = () => {
         console.warn('🚫 Discord proxy URL is not properly configured');
       }
       
-      // Always provide fallback data in Discord environment
-      console.warn('🔄 Using fallback game data due to API issues');
-      return {
-        aiText: {
-          id: "discord-fallback-ai",
-          content: "Unable to load fresh content. This could be due to Discord's security restrictions or proxy configuration issues. Please check the console for more details.",
-          isAI: true
-        },
-        humanText: {
-          id: "discord-fallback-human",
-          content: "This is fallback content. The app is running in limited mode. To fix this, configure URL mappings in the Discord Developer Portal or check your API server status.",
-          isAI: false
-        },
-        totalAITexts: 1,
-        totalHumanTexts: 1
-      };
+      return null;
     }
   }, []);
 

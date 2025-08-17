@@ -44,18 +44,7 @@ const Header: React.FC<HeaderProps> = ({
           endpoint: API_ENDPOINTS.DAILY_AVERAGE_SCORE_TODAY
         });
         
-        // Handle Discord API errors with fallback data (same as random-texts)
-        if (error instanceof Error &&
-            (error.message.includes('Discord CSP blocks') ||
-             error.message.includes('Discord proxy returned') ||
-             error.message.includes('Expected JSON response'))) {
-          console.warn('🚫 Using fallback average score due to Discord API restrictions');
-          console.warn('📋 This usually means Discord proxy URL mapping needs configuration');
-          // Show a default average score instead of null
-          setDailyAverageScore(5.0); // Default fallback score
-        } else {
-          setDailyAverageScore(null);
-        }
+        setDailyAverageScore(null);
       } finally {
         setIsLoadingAverage(false);
       }
