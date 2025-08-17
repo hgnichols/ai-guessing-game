@@ -1,10 +1,9 @@
 // Discord-compatible API wrapper
-import { DiscordSDK } from '@discord/embedded-app-sdk';
+import { isRunningInDiscord, hasDiscordFeatures, getDiscordSDK } from './discordUtils';
 
 // Check if running in Discord
 const isDiscordEnvironment = () => {
-  const urlParams = new URLSearchParams(window.location.search);
-  return urlParams.has('frame_id') || urlParams.has('instance_id') || window !== window.parent;
+  return isRunningInDiscord();
 };
 
 // Discord-compatible fetch function
@@ -19,9 +18,9 @@ export const discordFetch = async (url: string, options: RequestInit = {}): Prom
     
     // For Discord Activities, we need to use the Discord SDK's fetch method
     // or configure URL mappings in the Discord Developer Portal
-    const discordSdk = (window as any).discordSdk;
-    
-    if (discordSdk && discordSdk.commands && discordSdk.commands.getInstanceConnectedParticipants) {
+    // Check if Discord SDK is properly initialized using the correct function
+    const discordSdk = getDiscordSDK();
+    if (hasDiscordFeatures() && discordSdk) {
       console.log('🔗 Using Discord SDK for API call');
       
       // Try to use Discord's proxy system

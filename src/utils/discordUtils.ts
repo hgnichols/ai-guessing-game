@@ -217,6 +217,13 @@ export function hasDiscordFeatures(): boolean {
 }
 
 /**
+ * Get Discord SDK instance (for internal use)
+ */
+export function getDiscordSDK(): DiscordSDK | null {
+  return discordSdk;
+}
+
+/**
  * Send activity update to Discord (if available)
  */
 export async function updateDiscordActivity(activity: {
