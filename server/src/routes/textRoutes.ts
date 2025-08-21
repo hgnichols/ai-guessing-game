@@ -1,12 +1,13 @@
 import { Router, Request, Response } from 'express';
 import { TextService } from '../services/TextService';
 import { CreateTextEntryDto, UpdateTextEntryDto, TextEntryFilter } from '../types/text';
+import { protectAdmin } from '../middleware/auth';
 
 export function createTextRoutes(textService: TextService): Router {
   const router = Router();
 
-  // Text Entry routes
-  router.post('/entries', async (req: Request, res: Response) => {
+  // Text Entry routes - PROTECTED (Admin only)
+  router.post('/entries', protectAdmin, async (req: Request, res: Response) => {
     try {
       const data: CreateTextEntryDto = req.body;
       const textEntry = await textService.createTextEntry(data);
@@ -54,7 +55,7 @@ export function createTextRoutes(textService: TextService): Router {
     }
   });
 
-  router.put('/entries/:id', async (req: Request, res: Response) => {
+  router.put('/entries/:id', protectAdmin, async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
       const data: UpdateTextEntryDto = req.body;
@@ -70,7 +71,7 @@ export function createTextRoutes(textService: TextService): Router {
     }
   });
 
-  router.delete('/entries/:id', async (req: Request, res: Response) => {
+  router.delete('/entries/:id', protectAdmin, async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
       const deleted = await textService.deleteTextEntry(id);

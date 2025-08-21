@@ -14,7 +14,7 @@ interface GameScreenProps {
   score: number;
   onMakeSelection: (selectedText: string, isAI: boolean) => Promise<void>;
   isLoading: boolean;
-  isDailyGame?: boolean;
+  requiredCorrectAnswers?: number;
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({
@@ -25,7 +25,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   score,
   onMakeSelection,
   isLoading,
-  isDailyGame = false,
+  requiredCorrectAnswers = 8,
 }) => {
   const [showFeedback, setShowFeedback] = useState(false);
   const [showFeedbackMessage, setShowFeedbackMessage] = useState(false);
@@ -83,6 +83,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
           score={score}
           total={totalRounds}
           current={currentRound}
+          requiredCorrectAnswers={requiredCorrectAnswers}
         />
 
         {/* Reserve space for feedback message */}
@@ -134,7 +135,10 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
 
         <div className="text-center text-gray-500 mt-4">
-          Round {currentRound} of {totalRounds}
+          <div>Round {currentRound} of {totalRounds}</div>
+          <div className="text-sm mt-1">
+            Need {Math.max(0, requiredCorrectAnswers - score)} more correct to win
+          </div>
         </div>
       </Container>
     </div>

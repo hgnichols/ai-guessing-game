@@ -1,12 +1,13 @@
 import { useState, useCallback, useEffect } from 'react';
-import { GameState, UserSelection, GameData, DailyGameData } from '../types';
+import { GameState, UserSelection, GameData, DailyGameData, GameConfig } from '../types';
 import { API_ENDPOINTS } from '../config/api';
 import { discordFetch } from '../utils/discordApi';
+import { generateSessionId } from '../utils/discordUtils';
 
 const initialState: GameState = {
   currentRound: 0,
   score: 0,
-  totalRounds: 10,
+  totalRounds: 0, // Will be set when dailyGameData loads
   gameStarted: false,
   gameFinished: false,
   userSelections: [],
@@ -16,17 +17,9 @@ const initialState: GameState = {
   sessionId: undefined,
   dailyGameData: undefined,
   gameDate: undefined,
+  requiredCorrectAnswers: 8, // Default value, will be updated from config
 };
 
-// Session management
-const getSessionId = (): string => {
-  let sessionId = localStorage.getItem('gameSessionId');
-  if (!sessionId) {
-    sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    localStorage.setItem('gameSessionId', sessionId);
-  }
-  return sessionId;
-};
 
 // Session storage utilities for game progress persistence
 const GAME_PROGRESS_KEY = 'gameProgress';
@@ -45,7 +38,7 @@ interface GameProgress {
 
 const saveGameProgress = (state: GameState): void => {
   // Only save progress if game is started and not finished
-  if (!state.gameStarted || state.gameFinished || state.hasPlayedToday) {
+  if (!state.gameStarted || state.gameFinished) {
     return;
   }
 
@@ -92,10 +85,11 @@ const clearGameProgress = (): void => {
 export const useGameState = () => {
   const [state, setState] = useState<GameState>(initialState);
   const [isLoading, setIsLoading] = useState(false);
+  const [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
 
   // Initialize session on mount and restore game progress
   useEffect(() => {
-    const sessionId = getSessionId();
+    const sessionId = generateSessionId();
     setState(prev => ({ ...prev, sessionId }));
     checkTodayGameStatus(sessionId);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -114,13 +108,24 @@ export const useGameState = () => {
         const savedGameDate = savedProgress.gameDate;
         
         if (currentGameDate === savedGameDate && savedProgress.currentRound <= savedProgress.totalRounds) {
-          // Restore the game state
+          // Always use current database values for game balance, not saved values
+          const currentTotalRounds = state.dailyGameData.textPairs.length;
+          const currentRequiredCorrectAnswers = gameConfig?.requiredCorrectAnswers || 8;
+          
+          // If saved progress is beyond current game's max rounds, clear it
+          if (savedProgress.currentRound > currentTotalRounds) {
+            console.log('Clearing outdated saved progress - current round exceeds new max rounds');
+            clearGameProgress();
+            return;
+          }
+          
           setState(prev => ({
             ...prev,
             currentRound: savedProgress.currentRound,
             score: savedProgress.score,
-            totalRounds: savedProgress.totalRounds,
+            totalRounds: currentTotalRounds, // Use current database values
             gameStarted: savedProgress.gameStarted,
+            requiredCorrectAnswers: currentRequiredCorrectAnswers, // Use current database values
             userSelections: savedProgress.userSelections || [],
             currentAIText: savedProgress.currentAIText,
             currentHumanText: savedProgress.currentHumanText,
@@ -128,14 +133,24 @@ export const useGameState = () => {
         }
       }
     }
-  }, [state.dailyGameData, state.hasPlayedToday, state.gameStarted, state.gameDate]);
+  }, [state.dailyGameData, state.hasPlayedToday, state.gameStarted, state.gameDate, gameConfig]);
 
   // Save game progress whenever relevant state changes
   useEffect(() => {
-    if (state.gameStarted && !state.gameFinished && !state.hasPlayedToday) {
+    if (state.gameStarted && !state.gameFinished) {
       saveGameProgress(state);
     }
   }, [state]);
+
+  // Check if user has played today
+  useEffect(() => {
+    const today = new Date().toDateString();
+    const lastPlayedDate = localStorage.getItem('lastPlayDate');
+    
+    if (lastPlayedDate === today) {
+      setState(prev => ({ ...prev, hasPlayedToday: true }));
+    }
+  }, []);
 
   const checkTodayGameStatus = useCallback(async (sessionId: string) => {
     try {
@@ -166,18 +181,26 @@ export const useGameState = () => {
         }
         
         
-        setState(prev => ({
-          ...prev,
-          dailyGameData,
-          hasPlayedToday,
-          gameDate: new Date(new Date(dailyGameData.gameSet.date).toDateString()),
-          gameFinished: hasPlayedToday,
-          // Only set score from userResult if the game is actually completed AND we don't have a current score
-          // This prevents overwriting the score during an active game session
-          score: hasPlayedToday ? (dailyGameData.userResult?.score || 0) : (prev.score || 0),
-          userSelections: hasPlayedToday ? safeSelections : (prev.userSelections || []),
-          totalRounds: dailyGameData.textPairs.length,
-        }));
+        setState(prev => {
+          // Update with current database values
+          const updatedTotalRounds = dailyGameData.textPairs.length;
+          const updatedRequiredCorrectAnswers = gameConfig?.requiredCorrectAnswers || 8;
+          
+          return {
+            ...prev,
+            dailyGameData,
+            hasPlayedToday,
+            gameDate: new Date(new Date(dailyGameData.gameSet.date).toDateString()),
+            gameFinished: hasPlayedToday,
+            requiredCorrectAnswers: updatedRequiredCorrectAnswers,
+            // Only set score from userResult if the game is actually completed AND we don't have a current score
+            // This prevents overwriting the score during an active game session
+            score: hasPlayedToday ? (dailyGameData.userResult?.score || 0) : (prev.score || 0),
+            userSelections: hasPlayedToday ? safeSelections : (prev.userSelections || []),
+            // Update totalRounds with current database values
+            totalRounds: updatedTotalRounds,
+          };
+        });
       }
     } catch (error) {
       console.error('Error checking today game status:', error);
@@ -188,6 +211,34 @@ export const useGameState = () => {
       setIsLoading(false);
     }
   }, []);
+
+  // Fetch game configuration from the server
+  const fetchGameConfig = useCallback(async (): Promise<GameConfig | null> => {
+    try {
+      const response = await discordFetch(API_ENDPOINTS.GAME_CONFIG);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const config: GameConfig = await response.json();
+      setGameConfig(config);
+      return config;
+    } catch (error) {
+      console.error('Error fetching game config:', error);
+      // Return default config if fetch fails
+      const defaultConfig: GameConfig = {
+        contentPairCount: 12,
+        requiredCorrectAnswers: 8
+      };
+      setGameConfig(defaultConfig);
+      return defaultConfig;
+    }
+  }, []);
+
+  // Load game config on mount
+  useEffect(() => {
+    fetchGameConfig();
+  }, [fetchGameConfig]);
 
   const fetchGameData = useCallback(async (): Promise<GameData | null> => {
     // Legacy method for backward compatibility
@@ -259,34 +310,20 @@ export const useGameState = () => {
   }, [state.sessionId, state.dailyGameData, state.hasPlayedToday]);
 
   const startGame = useCallback(async () => {
-    // Check if we should start daily game or legacy game
+    // Ensure we have daily game data before starting
+    if (!state.dailyGameData) {
+      console.warn('Cannot start game: Daily game data not loaded yet');
+      return;
+    }
+
+    // Check if we should start daily game
     if (state.dailyGameData && !state.hasPlayedToday) {
       return startDailyGame();
     }
 
-    // Legacy game logic
-    setIsLoading(true);
-    const gameData = await fetchGameData();
-    
-    if (!gameData || !gameData.aiText || !gameData.humanText) {
-      setIsLoading(false);
-      return;
-    }
-
-    setState(prev => ({
-      ...prev,
-      currentRound: 1,
-      score: 0,
-      totalRounds: 10,
-      gameStarted: true,
-      gameFinished: false,
-      userSelections: [],
-      currentAIText: gameData.aiText,
-      currentHumanText: gameData.humanText,
-      hasPlayedToday: false,
-    }));
-    setIsLoading(false);
-  }, [state.dailyGameData, state.hasPlayedToday, startDailyGame, fetchGameData]);
+    // This shouldn't happen in the new simplified flow, but keeping as fallback
+    console.warn('Attempting to start game when daily game already played');
+  }, [state.dailyGameData, state.hasPlayedToday, startDailyGame]);
 
   const makeSelection = useCallback(async (selectedText: string, isAI: boolean) => {
     if (!state.currentAIText || !state.currentHumanText) return;
@@ -305,21 +342,34 @@ export const useGameState = () => {
     };
 
     const newScore = wasCorrect ? state.score + 1 : state.score;
-    const isLastRound = state.currentRound >= state.totalRounds;
     const currentSelections = Array.isArray(state.userSelections) ? state.userSelections : [];
     const newSelections = [...currentSelections, newSelection];
+
+    // Check game end conditions
+    let isGameFinished = false;
+    
+    // Game finishes when all rounds completed OR required correct answers reached
+    const requiredCorrectAnswers = state.requiredCorrectAnswers;
+    isGameFinished = state.currentRound >= state.totalRounds || newScore >= requiredCorrectAnswers;
 
     setState(prev => ({
       ...prev,
       score: newScore,
       userSelections: newSelections,
-      gameFinished: isLastRound,
+      gameFinished: isGameFinished,
     }));
 
+    // If game is finished, mark as played today
+    if (isGameFinished) {
+      const today = new Date().toDateString();
+      localStorage.setItem('lastPlayDate', today);
+      setState(prev => ({ ...prev, hasPlayedToday: true }));
+    }
+
     // If this is the last round and we're playing daily game, save results
-    if (isLastRound && state.dailyGameData && state.sessionId) {
+    if (isGameFinished && state.dailyGameData && state.sessionId) {
       try {
-        const accuracy = Math.round((newScore / state.totalRounds) * 100);
+        const accuracy = Math.round((newScore / newSelections.length) * 100);
         
         await discordFetch(API_ENDPOINTS.DAILY_GAME_RESULTS, {
           method: 'POST',
@@ -330,7 +380,7 @@ export const useGameState = () => {
           body: JSON.stringify({
             dailyGameSetId: state.dailyGameData.gameSet.id,
             score: newScore,
-            totalRounds: state.totalRounds,
+            totalRounds: newSelections.length,
             accuracy,
             selections: newSelections
           })
@@ -345,33 +395,28 @@ export const useGameState = () => {
       return;
     }
 
-    // If not the last round, get next pair
-    if (!isLastRound && state.dailyGameData) {
+    // If not finished, get next pair
+    if (!isGameFinished && state.dailyGameData) {
       const nextPair = state.dailyGameData.textPairs[state.currentRound]; // currentRound is 0-indexed for next pair
       
-      setState(prev => ({
-        ...prev,
-        currentRound: prev.currentRound + 1,
-        currentAIText: nextPair.aiText,
-        currentHumanText: nextPair.humanText,
-      }));
-    } else if (!isLastRound) {
-      // Legacy game - fetch new texts
-      setIsLoading(true);
-      const gameData = await fetchGameData();
-      
-      if (gameData && gameData.aiText && gameData.humanText) {
+      if (nextPair && nextPair.aiText && nextPair.humanText) {
         setState(prev => ({
           ...prev,
           currentRound: prev.currentRound + 1,
-          currentAIText: gameData.aiText,
-          currentHumanText: gameData.humanText,
+          currentAIText: nextPair.aiText,
+          currentHumanText: nextPair.humanText,
+        }));
+      } else {
+        // Defensive fallback if nextPair is missing or incomplete
+        setState(prev => ({
+          ...prev,
+          gameFinished: true,
         }));
       }
-      setIsLoading(false);
     }
-  }, [state.currentRound, state.totalRounds, state.currentAIText, state.currentHumanText, 
-      state.score, state.userSelections, state.dailyGameData, state.sessionId, fetchGameData]);
+  }, [state.currentRound, state.totalRounds, state.currentAIText, state.currentHumanText,
+      state.score, state.userSelections, state.dailyGameData, state.sessionId, state.requiredCorrectAnswers,
+      fetchGameData]);
 
   const resetGame = useCallback(() => {
     // Only allow reset for non-daily games
@@ -390,9 +435,12 @@ export const useGameState = () => {
         dailyGameData: prev.dailyGameData,
         hasPlayedToday: prev.hasPlayedToday,
         gameDate: prev.gameDate,
+        requiredCorrectAnswers: prev.requiredCorrectAnswers,
       };
     });
   }, []);
+
+  // Remove selectGameMode function as we no longer have game modes
 
   const getAccuracy = useCallback(() => {
     // Defensive check to ensure userSelections is an array
@@ -489,5 +537,7 @@ export const useGameState = () => {
     checkForNewContent,
     forceRefreshContent,
     startDailyGame,
+    gameConfig,
+    fetchGameConfig,
   };
 };

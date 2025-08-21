@@ -8,6 +8,8 @@ import { DailyGameService } from './services/DailyGameService';
 import { SchedulerService } from './services/SchedulerService';
 import { createTextRoutes } from './routes/textRoutes';
 import { createDailyGameRoutes } from './routes/dailyGameRoutes';
+import { createGameBalanceRoutes } from './routes/gameBalanceRoutes';
+import { createGameConfigRoutes } from './routes/gameConfigRoutes';
 import { AppConfig } from './types/config';
 
 export class App {
@@ -53,7 +55,7 @@ export class App {
     // Initialize services
     this.textService = new TextService(textRepository);
     this.dailyGameService = new DailyGameService(dailyGameSetRepository, textRepository);
-    this.schedulerService = new SchedulerService(this.dailyGameService);
+    this.schedulerService = new SchedulerService(this.dailyGameService, prismaClient);
   }
 
   private setupRoutes(): void {
@@ -69,6 +71,8 @@ export class App {
     // API routes
     this.app.use('/api/text', createTextRoutes(this.textService));
     this.app.use('/api/daily-game', createDailyGameRoutes(this.dailyGameService, this.schedulerService));
+    this.app.use('/api/game-balance', createGameBalanceRoutes());
+    this.app.use('/api/game-config', createGameConfigRoutes(PrismaConnection.getInstance().getClient()));
 
     // 404 handler
     this.app.use('*', (_req, res) => {

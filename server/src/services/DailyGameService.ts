@@ -60,15 +60,16 @@ export class DailyGameService {
     return this.getLatestGameData(sessionId);
   }
 
-  async generateDailyGameSet(date: Date): Promise<DailyGameSet | null> {
+  async generateDailyGameSet(date: Date, contentPairCount: number = 12, challengeTargetScore: number = 8): Promise<DailyGameSet | null> {
     try {
       console.log('🚀 Generating fresh content for new game set...');
+      console.log(`📋 Using config: ${contentPairCount} content pairs, target score: ${challengeTargetScore}`);
       
-      // Generate 10 new content pairs (human text scraped from internet + AI rewritten versions)
-      const { humanTexts, aiTexts } = await this.contentGenerationService.generateContentPairs(10);
+      // Generate content pairs based on configuration parameters
+      const { humanTexts, aiTexts } = await this.contentGenerationService.generateContentPairs(contentPairCount);
       
-      if (humanTexts.length < 10 || aiTexts.length < 10) {
-        throw new Error('Failed to generate sufficient content pairs for daily game set');
+      if (humanTexts.length < contentPairCount || aiTexts.length < contentPairCount) {
+        throw new Error(`Failed to generate sufficient content pairs for daily game set. Expected: ${contentPairCount}, Got: ${humanTexts.length} human, ${aiTexts.length} AI`);
       }
 
       const aiTextIds = aiTexts.map(text => text.id!);
@@ -76,10 +77,15 @@ export class DailyGameService {
 
       console.log(`✅ Generated ${aiTexts.length} AI texts and ${humanTexts.length} human texts`);
 
+      // Max attempts equals the number of content pairs generated
+      const challengeMaxAttempts = contentPairCount;
+
       const createDto: CreateDailyGameSetDto = {
         date,
         aiTextIds,
-        humanTextIds
+        humanTextIds,
+        challengeTargetScore,
+        challengeMaxAttempts
       };
 
       const gameSet = await this.dailyGameSetRepository.createDailyGameSet(createDto);

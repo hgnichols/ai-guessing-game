@@ -17,6 +17,7 @@ function GameApp() {
     getAccuracy,
     isLoading,
     forceRefreshContent,
+    gameConfig,
   } = useGameState();
 
   // Discord integration (only active when running in Discord)
@@ -102,58 +103,65 @@ function GameApp() {
           hasPlayedToday={true}
           gameDate={state.gameDate}
           onCheckNewContent={forceRefreshContent}
+          requiredCorrectAnswers={state.requiredCorrectAnswers}
         />
       );
     }
     
-    // If game hasn't started and daily game data is available, show start screen
-    if (!state.gameStarted && state.dailyGameData && !state.hasPlayedToday) {
-      return (
-        <StartScreen
-          onStart={startGame}
-          isLoading={isLoading}
-          isDailyGame={true}
-          gameDate={state.gameDate}
-        />
-      );
-    }
-    
-    // If no daily game data available, show loading or fallback to legacy game
-    if (!state.gameStarted && !state.dailyGameData) {
-      return (
-        <StartScreen
-          onStart={startGame}
-          isLoading={isLoading}
-          isDailyGame={false}
-        />
-      );
-    }
-    
-    // If game is finished but not a daily game, show results with play again
-    if (state.gameFinished && !state.dailyGameData) {
+    // If game is finished, show results
+    if (state.gameFinished) {
       return (
         <ResultsScreen
           score={state.score}
           totalRounds={state.totalRounds}
           userSelections={state.userSelections}
           accuracy={getAccuracy()}
-          onPlayAgain={resetGame}
-          hasPlayedToday={false}
+          onPlayAgain={null}
+          hasPlayedToday={state.hasPlayedToday}
+          gameDate={state.gameDate}
+          onCheckNewContent={forceRefreshContent}
+          requiredCorrectAnswers={state.requiredCorrectAnswers}
         />
       );
     }
     
-    // Otherwise, show game screen
+    // If game has started, show game screen
+    if (state.gameStarted) {
+      return (
+        <GameScreen
+          aiText={state.currentAIText}
+          humanText={state.currentHumanText}
+          currentRound={state.currentRound}
+          totalRounds={state.totalRounds}
+          score={state.score}
+          onMakeSelection={makeSelection}
+          isLoading={isLoading}
+          requiredCorrectAnswers={state.requiredCorrectAnswers}
+        />
+      );
+    }
+    
+    // If daily game is available and user hasn't played, show start screen
+    if (state.dailyGameData && !state.hasPlayedToday) {
+      return (
+        <StartScreen
+          onStart={() => startGame()}
+          isLoading={isLoading}
+          gameDate={state.gameDate}
+          requiredCorrectAnswers={gameConfig?.requiredCorrectAnswers || state.requiredCorrectAnswers}
+          totalRounds={state.dailyGameData?.textPairs.length}
+        />
+      );
+    }
+    
+    // Default: Show start screen
     return (
-      <GameScreen
-        aiText={state.currentAIText}
-        humanText={state.currentHumanText}
-        currentRound={state.currentRound}
-        totalRounds={state.totalRounds}
-        score={state.score}
-        onMakeSelection={makeSelection}
+      <StartScreen
+        onStart={() => startGame()}
         isLoading={isLoading}
-        isDailyGame={!!state.dailyGameData}
+        gameDate={state.gameDate}
+        requiredCorrectAnswers={gameConfig?.requiredCorrectAnswers || state.requiredCorrectAnswers}
+        totalRounds={state.dailyGameData?.textPairs.length || 0}
       />
     );
   };

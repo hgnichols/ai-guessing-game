@@ -24,6 +24,8 @@ export interface DailyGameSet {
   date: Date;
   createdAt: Date;
   updatedAt: Date;
+  challengeTargetScore: number;
+  challengeMaxAttempts: number;
 }
 
 export interface DailyGameData {
@@ -49,6 +51,23 @@ export interface UserGameResult {
   updatedAt: Date;
 }
 
+// Game configuration from server
+export interface GameConfig {
+  contentPairCount: number;
+  requiredCorrectAnswers: number;
+}
+
+// Game balance configuration from server (legacy)
+export interface GameBalanceConfig {
+  challenge: {
+    targetScore: number;
+    maxAttempts: number;
+  };
+  daily: {
+    note: string;
+  };
+}
+
 // Game state interface
 export interface GameState {
   currentRound: number;
@@ -64,6 +83,7 @@ export interface GameState {
   sessionId?: string;
   hasPlayedToday: boolean;
   gameDate?: Date;
+  requiredCorrectAnswers: number;
 }
 
 // User selection tracking
@@ -96,6 +116,7 @@ export interface ScoreDisplayProps {
   score: number;
   total: number;
   current: number;
+  requiredCorrectAnswers?: number;
 }
 
 // Props for Button component

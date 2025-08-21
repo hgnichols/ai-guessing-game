@@ -38,6 +38,10 @@ model DailyGameSet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Game balance configuration
+  challengeTargetScore Int @default(8)   // Correct answers required to win in challenge mode
+  challengeMaxAttempts Int @default(12)  // Maximum attempts allowed in challenge mode
+
   // Relationship to text entries (10 AI + 10 Human)
   textEntries DailyGameSetEntry[]
   
@@ -78,4 +82,14 @@ model UserGameResult {
   @@index([sessionId])
   @@index([dailyGameSetId])
   @@map("user_game_results")
+}
+
+model GameConfig {
+  id                    String   @id @default(cuid())
+  contentPairCount      Int      @default(12)    // Number of content pairs to generate
+  challengeTargetScore  Int      @default(8)     // Target score for challenge mode
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("game_config")
 }

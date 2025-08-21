@@ -14,6 +14,7 @@ interface ResultsScreenProps {
   hasPlayedToday?: boolean;
   gameDate?: Date;
   onCheckNewContent?: () => Promise<boolean>;
+  requiredCorrectAnswers?: number;
 }
 
 const ResultsScreen: React.FC<ResultsScreenProps> = ({
@@ -25,6 +26,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   hasPlayedToday = false,
   gameDate,
   onCheckNewContent,
+  requiredCorrectAnswers = 8,
 }) => {
   const [isCheckingContent, setIsCheckingContent] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
@@ -53,12 +55,48 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
     }
   };
   
-  // Determine performance message based on accuracy
+  // Determine if game was won
+  const gameWon = score >= requiredCorrectAnswers;
+  
+  // Determine performance message based on results
   const getPerformanceMessage = () => {
+    if (gameWon) {
+      return `🎉 Congratulations! You reached ${requiredCorrectAnswers} correct answers!`;
+    }
+    
     if (accuracy >= 90) return "Amazing! You're an expert at spotting AI text!";
     if (accuracy >= 70) return "Great job! You have a good eye for AI-generated content.";
     if (accuracy >= 50) return "Not bad! With practice, you'll get even better at identifying AI text.";
     return "It's tricky! AI text can be hard to spot. Keep practicing!";
+  };
+
+  const getResultTitle = () => {
+    if (gameWon) return "Game Won! 🏆";
+    return "Your Results";
+  };
+
+  const getResultBadge = () => {
+    if (gameWon) {
+      return (
+        <div className="inline-block bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
+          Game Won! 🏆
+        </div>
+      );
+    }
+    
+    if (hasPlayedToday && gameDate) {
+      return (
+        <div className="inline-block bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
+          Daily Challenge Complete
+        </div>
+      );
+    }
+    
+    return (
+      <div className="inline-block bg-gray-100 text-gray-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
+        Game Complete
+      </div>
+    );
   };
   
   return (
@@ -69,13 +107,11 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
         <div className="bg-white rounded-lg shadow-md p-8 mb-8">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              Your Results
+              {getResultTitle()}
             </h1>
-            {hasPlayedToday && gameDate ? (
-              <div className="mb-4">
-                <div className="inline-block bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
-                  Daily Challenge Complete
-                </div>
+            <div className="mb-4">
+              {getResultBadge()}
+              {hasPlayedToday && gameDate ? (
                 <p className="text-gray-600">
                   {gameDate.toLocaleDateString('en-US', {
                     weekday: 'long',
@@ -84,19 +120,32 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                     day: 'numeric'
                   })}
                 </p>
-              </div>
-            ) : (
-              <p className="text-gray-600">
-                Here's how well you did at identifying AI-generated text
-              </p>
-            )}
+              ) : (
+                <p className="text-gray-600">
+                  {gameWon
+                    ? `You reached the target of ${requiredCorrectAnswers} correct answers!`
+                    : `Target: ${requiredCorrectAnswers} correct answers out of ${totalRounds} rounds`
+                  }
+                </p>
+              )}
+            </div>
           </div>
           
           <div className="flex justify-center mb-8">
-            <div className="w-48 h-48 rounded-full bg-primary-100 flex items-center justify-center">
+            <div className={`w-48 h-48 rounded-full flex items-center justify-center ${
+              gameWon ? 'bg-green-100' : 'bg-blue-100'
+            }`}>
               <div className="text-center">
-                <div className="text-5xl font-bold text-primary-600">{accuracy}%</div>
-                <div className="text-sm text-primary-800 mt-1">Accuracy</div>
+                <div className={`text-5xl font-bold ${
+                  gameWon ? 'text-green-600' : 'text-blue-600'
+                }`}>
+                  {accuracy}%
+                </div>
+                <div className={`text-sm mt-1 ${
+                  gameWon ? 'text-green-800' : 'text-blue-800'
+                }`}>
+                  Accuracy
+                </div>
               </div>
             </div>
           </div>
@@ -107,6 +156,9 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
             </div>
             <p className="text-gray-600">
               Correct answers
+            </p>
+            <p className="text-sm text-gray-500 mt-1">
+              {gameWon ? `Won with ${score} correct answers!` : `Needed ${requiredCorrectAnswers} to win`}
             </p>
           </div>
           

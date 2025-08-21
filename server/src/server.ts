@@ -23,7 +23,6 @@ const config: AppConfig = {
             /^https:\/\/.*-.*\.vercel\.app$/,
             // Current production URLs
             'https://ai-guessing-game-nine.vercel.app',
-            'https://ai-guessing-game-n28mu74e5-hgnichols-projects.vercel.app'
           ]
         : ['http://localhost:3000'],
       credentials: true

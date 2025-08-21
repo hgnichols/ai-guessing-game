@@ -15,23 +15,28 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
     const shuffledAiIds = this.shuffleArray([...data.aiTextIds]);
     const shuffledHumanIds = this.shuffleArray([...data.humanTextIds]);
     
+    // Use the actual number of content pairs instead of hardcoded 12
+    const contentPairCount = Math.min(data.aiTextIds.length, data.humanTextIds.length);
+    
     // Create entries with proper pairing: each pair gets consecutive indices
     // AI text at even indices (0, 2, 4, ...), Human text at odd indices (1, 3, 5, ...)
     const entries = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < contentPairCount; i++) {
       entries.push({
         textEntryId: shuffledAiIds[i],
-        orderIndex: i * 2, // 0, 2, 4, 6, 8, 10, 12, 14, 16, 18
+        orderIndex: i * 2, // 0, 2, 4, 6, 8, 10, ...
       });
       entries.push({
         textEntryId: shuffledHumanIds[i],
-        orderIndex: i * 2 + 1, // 1, 3, 5, 7, 9, 11, 13, 15, 17, 19
+        orderIndex: i * 2 + 1, // 1, 3, 5, 7, 9, 11, ...
       });
     }
     
     const gameSet = await this.prisma.dailyGameSet.create({
       data: {
         date: data.date,
+        challengeTargetScore: data.challengeTargetScore || 8,
+        challengeMaxAttempts: data.challengeMaxAttempts || 12,
         textEntries: {
           create: entries,
         },
@@ -107,14 +112,13 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
 
     // Group texts into pairs (AI + Human)
     const aiTexts = gameSet.textEntries
-      .filter(entry => entry.textEntry?.isAI)
-      .slice(0, 10);
+      .filter(entry => entry.textEntry?.isAI);
     
     const humanTexts = gameSet.textEntries
-      .filter(entry => !entry.textEntry?.isAI)
-      .slice(0, 10);
+      .filter(entry => !entry.textEntry?.isAI);
 
-    if (aiTexts.length < 10 || humanTexts.length < 10) {
+    const expectedPairs = Math.min(aiTexts.length, humanTexts.length);
+    if (expectedPairs === 0) {
       return null;
     }
 
@@ -173,10 +177,15 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
       }
     }
 
-    // Ensure we have 10 pairs
-    if (textPairs.length !== 10) {
-      console.error('Could not create 10 proper text pairs from game set!', {
-        expectedPairs: 10,
+    // Ensure we have the expected number of pairs
+    const expectedPairs = Math.min(
+      textsWithRelations.filter(t => t.isAI).length,
+      textsWithRelations.filter(t => !t.isAI).length
+    );
+    
+    if (textPairs.length !== expectedPairs) {
+      console.error(`Could not create ${expectedPairs} proper text pairs from game set!`, {
+        expectedPairs,
         actualPairs: textPairs.length,
         totalTexts: textsWithRelations.length
       });
@@ -302,10 +311,15 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
       }
     }
 
-    // Ensure we have 10 pairs
-    if (textPairs.length !== 10) {
-      console.error('Could not create 10 proper text pairs from game set!', {
-        expectedPairs: 10,
+    // Ensure we have the expected number of pairs
+    const expectedPairs = Math.min(
+      textsWithRelations.filter(t => t.isAI).length,
+      textsWithRelations.filter(t => !t.isAI).length
+    );
+    
+    if (textPairs.length !== expectedPairs) {
+      console.error(`Could not create ${expectedPairs} proper text pairs from game set!`, {
+        expectedPairs,
         actualPairs: textPairs.length,
         totalTexts: textsWithRelations.length
       });
@@ -385,6 +399,8 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
       date: gameSet.date,
       createdAt: gameSet.createdAt,
       updatedAt: gameSet.updatedAt,
+      challengeTargetScore: gameSet.challengeTargetScore || 8,
+      challengeMaxAttempts: gameSet.challengeMaxAttempts || 12,
       textEntries: gameSet.textEntries?.map((entry: any) => ({
         id: entry.id,
         dailyGameSetId: entry.dailyGameSetId,

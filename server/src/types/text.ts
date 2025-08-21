@@ -32,6 +32,8 @@ export interface DailyGameSet {
   date: Date;
   createdAt: Date;
   updatedAt: Date;
+  challengeTargetScore: number;
+  challengeMaxAttempts: number;
   textEntries?: DailyGameSetEntry[];
   userResults?: UserGameResult[];
 }
@@ -70,6 +72,8 @@ export interface CreateDailyGameSetDto {
   date: Date;
   aiTextIds: string[];
   humanTextIds: string[];
+  challengeTargetScore?: number;
+  challengeMaxAttempts?: number;
 }
 
 export interface DailyGameData {

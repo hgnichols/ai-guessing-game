@@ -3,7 +3,6 @@ import { Request, Response, NextFunction } from 'express';
 export interface AuthenticatedRequest extends Request {
   isAdmin?: boolean;
 }
-
 /**
  * Middleware to authenticate admin requests
  * Requires X-Admin-Key header with valid admin key

@@ -15,6 +15,14 @@ export const API_ENDPOINTS = {
   DAILY_GAME_NEW_CONTENT: `${API_BASE_URL}/api/daily-game/new-content`,
   DAILY_GAME_SESSION: `${API_BASE_URL}/api/daily-game/session`,
   DAILY_AVERAGE_SCORE_TODAY: `${API_BASE_URL}/api/daily-game/average-score/today`,
+  
+  // Game balance endpoints
+  GAME_BALANCE: `${API_BASE_URL}/api/game-balance`,
+  GAME_BALANCE_RELOAD: `${API_BASE_URL}/api/game-balance/reload`,
+  
+  // Game configuration endpoints
+  GAME_CONFIG: `${API_BASE_URL}/api/game-config`,
+  GAME_CONFIG_HISTORY: `${API_BASE_URL}/api/game-config/history`,
 } as const;
 
 export { API_BASE_URL };

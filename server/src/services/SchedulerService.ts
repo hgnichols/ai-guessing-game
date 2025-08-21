@@ -1,12 +1,16 @@
 import * as cron from 'node-cron';
 import { DailyGameService } from './DailyGameService';
+import { GameConfigService } from './GameConfigService';
+import { PrismaClient } from '@prisma/client';
 
 export class SchedulerService {
   private dailyGameService: DailyGameService;
+  private gameConfigService: GameConfigService;
   private isRunning: boolean = false;
 
-  constructor(dailyGameService: DailyGameService) {
+  constructor(dailyGameService: DailyGameService, prisma: PrismaClient) {
     this.dailyGameService = dailyGameService;
+    this.gameConfigService = GameConfigService.getInstance(prisma);
   }
 
   start(): void {
@@ -42,18 +46,28 @@ export class SchedulerService {
     try {
       console.log('🚀 Starting daily content generation with fresh scraped content...');
       
-      // Create new game set for tomorrow using our new ContentGenerationService
+      // Get configuration from database
+      const config = await this.gameConfigService.getConfig();
+      console.log(`📋 Using config from database: ${config.contentPairCount} content pairs, target score: ${config.challengeTargetScore}`);
+      
+      // Create new game set for tomorrow using configuration from database
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       tomorrow.setHours(0, 0, 0, 0);
       
       console.log(`📅 Generating game set for: ${tomorrow.toDateString()}`);
       
-      const gameSet = await this.dailyGameService.generateDailyGameSet(tomorrow);
+      const gameSet = await this.dailyGameService.generateDailyGameSet(
+        tomorrow,
+        config.contentPairCount,
+        config.challengeTargetScore
+      );
+      
       if (gameSet) {
         console.log(`✅ Created new game set for ${gameSet.date.toISOString()}`);
         console.log(`🎮 Game set ID: ${gameSet.id}`);
         console.log(`📝 Total entries: ${gameSet.textEntries?.length || 0}`);
+        console.log(`🎯 Target score: ${gameSet.challengeTargetScore}, Max attempts: ${gameSet.challengeMaxAttempts}`);
       } else {
         console.error('❌ Failed to create new game set');
       }
