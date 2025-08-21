@@ -60,10 +60,10 @@ export class DailyGameService {
     return this.getLatestGameData(sessionId);
   }
 
-  async generateDailyGameSet(date: Date, contentPairCount: number = 12, challengeTargetScore: number = 8): Promise<DailyGameSet | null> {
+  async generateDailyGameSet(date: Date, contentPairCount: number = 12, challengeTargetScore?: number): Promise<DailyGameSet | null> {
     try {
       console.log('🚀 Generating fresh content for new game set...');
-      console.log(`📋 Using config: ${contentPairCount} content pairs, target score: ${challengeTargetScore}`);
+      console.log(`📋 Using config: ${contentPairCount} content pairs`);
       
       // Generate content pairs based on configuration parameters
       const { humanTexts, aiTexts } = await this.contentGenerationService.generateContentPairs(contentPairCount);
@@ -77,15 +77,17 @@ export class DailyGameService {
 
       console.log(`✅ Generated ${aiTexts.length} AI texts and ${humanTexts.length} human texts`);
 
-      // Max attempts equals the number of content pairs generated
-      const challengeMaxAttempts = contentPairCount;
+      // Calculate target score based on actual content pairs generated (80% of total pairs)
+      const actualContentPairs = Math.min(aiTexts.length, humanTexts.length);
+      const calculatedTargetScore = challengeTargetScore || Math.ceil(actualContentPairs * 0.8);
+
+      console.log(`🎯 Target score set to: ${calculatedTargetScore} (${Math.round((calculatedTargetScore / actualContentPairs) * 100)}% of ${actualContentPairs} pairs)`);
 
       const createDto: CreateDailyGameSetDto = {
         date,
         aiTextIds,
         humanTextIds,
-        challengeTargetScore,
-        challengeMaxAttempts
+        challengeTargetScore: calculatedTargetScore
       };
 
       const gameSet = await this.dailyGameSetRepository.createDailyGameSet(createDto);

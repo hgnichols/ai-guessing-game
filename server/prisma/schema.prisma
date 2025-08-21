@@ -40,7 +40,6 @@ model DailyGameSet {
 
   // Game balance configuration
   challengeTargetScore Int @default(8)   // Correct answers required to win in challenge mode
-  challengeMaxAttempts Int @default(12)  // Maximum attempts allowed in challenge mode
 
   // Relationship to text entries (10 AI + 10 Human)
   textEntries DailyGameSetEntry[]

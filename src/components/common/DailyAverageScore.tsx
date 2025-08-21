@@ -58,9 +58,9 @@ const DailyAverageScore: React.FC<DailyAverageScoreProps> = ({ className = '' })
     return (
       <div className={`bg-blue-50 border border-blue-200 rounded-lg p-4 ${className}`}>
         <div className="text-center">
-          <div className="text-sm text-blue-600 font-medium mb-1">Today's Community Average</div>
+          <div className="text-sm text-blue-600 font-medium mb-1">Community Average</div>
           <div className="text-2xl font-bold text-blue-800">0.0</div>
-          <div className="text-xs text-blue-600">out of 10</div>
+          <div className="text-xs text-blue-600">correct answers</div>
         </div>
       </div>
     );
@@ -69,9 +69,9 @@ const DailyAverageScore: React.FC<DailyAverageScoreProps> = ({ className = '' })
   return (
     <div className={`bg-blue-50 border border-blue-200 rounded-lg p-4 ${className}`}>
       <div className="text-center">
-        <div className="text-sm text-blue-600 font-medium mb-1">Today's Community Average</div>
+        <div className="text-sm text-blue-600 font-medium mb-1">Community Average</div>
         <div className="text-2xl font-bold text-blue-800">{dailyAverageScore.toFixed(1)}</div>
-        <div className="text-xs text-blue-600">out of 10</div>
+        <div className="text-xs text-blue-600">correct answers</div>
       </div>
     </div>
   );

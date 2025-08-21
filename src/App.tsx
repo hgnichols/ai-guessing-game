@@ -17,7 +17,6 @@ function GameApp() {
     getAccuracy,
     isLoading,
     forceRefreshContent,
-    gameConfig,
   } = useGameState();
 
   // Discord integration (only active when running in Discord)
@@ -148,7 +147,7 @@ function GameApp() {
           onStart={() => startGame()}
           isLoading={isLoading}
           gameDate={state.gameDate}
-          requiredCorrectAnswers={gameConfig?.requiredCorrectAnswers || state.requiredCorrectAnswers}
+          requiredCorrectAnswers={state.requiredCorrectAnswers}
           totalRounds={state.dailyGameData?.textPairs.length}
         />
       );
@@ -160,7 +159,7 @@ function GameApp() {
         onStart={() => startGame()}
         isLoading={isLoading}
         gameDate={state.gameDate}
-        requiredCorrectAnswers={gameConfig?.requiredCorrectAnswers || state.requiredCorrectAnswers}
+        requiredCorrectAnswers={state.requiredCorrectAnswers}
         totalRounds={state.dailyGameData?.textPairs.length || 0}
       />
     );

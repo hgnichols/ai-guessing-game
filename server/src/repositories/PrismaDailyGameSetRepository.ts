@@ -35,8 +35,7 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
     const gameSet = await this.prisma.dailyGameSet.create({
       data: {
         date: data.date,
-        challengeTargetScore: data.challengeTargetScore || 8,
-        challengeMaxAttempts: data.challengeMaxAttempts || 12,
+        challengeTargetScore: data.challengeTargetScore || Math.ceil(contentPairCount * 0.8),
         textEntries: {
           create: entries,
         },
@@ -399,8 +398,7 @@ export class PrismaDailyGameSetRepository implements IDailyGameSetRepository {
       date: gameSet.date,
       createdAt: gameSet.createdAt,
       updatedAt: gameSet.updatedAt,
-      challengeTargetScore: gameSet.challengeTargetScore || 8,
-      challengeMaxAttempts: gameSet.challengeMaxAttempts || 12,
+      challengeTargetScore: gameSet.challengeTargetScore,
       textEntries: gameSet.textEntries?.map((entry: any) => ({
         id: entry.id,
         dailyGameSetId: entry.dailyGameSetId,

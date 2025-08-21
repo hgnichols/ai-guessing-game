@@ -25,7 +25,6 @@ export interface DailyGameSet {
   createdAt: Date;
   updatedAt: Date;
   challengeTargetScore: number;
-  challengeMaxAttempts: number;
 }
 
 export interface DailyGameData {

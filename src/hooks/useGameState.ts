@@ -110,7 +110,7 @@ export const useGameState = () => {
         if (currentGameDate === savedGameDate && savedProgress.currentRound <= savedProgress.totalRounds) {
           // Always use current database values for game balance, not saved values
           const currentTotalRounds = state.dailyGameData.textPairs.length;
-          const currentRequiredCorrectAnswers = gameConfig?.requiredCorrectAnswers || 8;
+          const currentRequiredCorrectAnswers = state.dailyGameData.gameSet.challengeTargetScore;
           
           // If saved progress is beyond current game's max rounds, clear it
           if (savedProgress.currentRound > currentTotalRounds) {
@@ -125,7 +125,7 @@ export const useGameState = () => {
             score: savedProgress.score,
             totalRounds: currentTotalRounds, // Use current database values
             gameStarted: savedProgress.gameStarted,
-            requiredCorrectAnswers: currentRequiredCorrectAnswers, // Use current database values
+            requiredCorrectAnswers: currentRequiredCorrectAnswers, // Use value from daily game set
             userSelections: savedProgress.userSelections || [],
             currentAIText: savedProgress.currentAIText,
             currentHumanText: savedProgress.currentHumanText,
@@ -133,7 +133,7 @@ export const useGameState = () => {
         }
       }
     }
-  }, [state.dailyGameData, state.hasPlayedToday, state.gameStarted, state.gameDate, gameConfig]);
+  }, [state.dailyGameData, state.hasPlayedToday, state.gameStarted, state.gameDate]);
 
   // Save game progress whenever relevant state changes
   useEffect(() => {
@@ -184,7 +184,7 @@ export const useGameState = () => {
         setState(prev => {
           // Update with current database values
           const updatedTotalRounds = dailyGameData.textPairs.length;
-          const updatedRequiredCorrectAnswers = gameConfig?.requiredCorrectAnswers || 8;
+          const updatedRequiredCorrectAnswers = dailyGameData.gameSet.challengeTargetScore;
           
           return {
             ...prev,
@@ -212,7 +212,7 @@ export const useGameState = () => {
     }
   }, []);
 
-  // Fetch game configuration from the server
+  // Fetch game configuration from the server (kept for contentPairCount only)
   const fetchGameConfig = useCallback(async (): Promise<GameConfig | null> => {
     try {
       const response = await discordFetch(API_ENDPOINTS.GAME_CONFIG);
@@ -220,7 +220,12 @@ export const useGameState = () => {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
       
-      const config: GameConfig = await response.json();
+      const serverConfig = await response.json();
+      // Map server response to frontend interface
+      const config: GameConfig = {
+        contentPairCount: serverConfig.contentPairCount,
+        requiredCorrectAnswers: serverConfig.challengeTargetScore // This is now only used as fallback
+      };
       setGameConfig(config);
       return config;
     } catch (error) {
@@ -228,7 +233,7 @@ export const useGameState = () => {
       // Return default config if fetch fails
       const defaultConfig: GameConfig = {
         contentPairCount: 12,
-        requiredCorrectAnswers: 8
+        requiredCorrectAnswers: 8 // This is now only used as fallback
       };
       setGameConfig(defaultConfig);
       return defaultConfig;
@@ -239,6 +244,16 @@ export const useGameState = () => {
   useEffect(() => {
     fetchGameConfig();
   }, [fetchGameConfig]);
+
+  // Update requiredCorrectAnswers when dailyGameData changes
+  useEffect(() => {
+    if (state.dailyGameData) {
+      setState(prev => ({
+        ...prev,
+        requiredCorrectAnswers: state.dailyGameData!.gameSet.challengeTargetScore
+      }));
+    }
+  }, [state.dailyGameData]);
 
   const fetchGameData = useCallback(async (): Promise<GameData | null> => {
     // Legacy method for backward compatibility

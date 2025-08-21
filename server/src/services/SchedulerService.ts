@@ -67,7 +67,7 @@ export class SchedulerService {
         console.log(`✅ Created new game set for ${gameSet.date.toISOString()}`);
         console.log(`🎮 Game set ID: ${gameSet.id}`);
         console.log(`📝 Total entries: ${gameSet.textEntries?.length || 0}`);
-        console.log(`🎯 Target score: ${gameSet.challengeTargetScore}, Max attempts: ${gameSet.challengeMaxAttempts}`);
+        console.log(`🎯 Target score: ${gameSet.challengeTargetScore}`);
       } else {
         console.error('❌ Failed to create new game set');
       }
