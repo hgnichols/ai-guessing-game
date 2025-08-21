@@ -61,40 +61,37 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   // Determine performance message based on results
   const getPerformanceMessage = () => {
     if (gameWon) {
-      return `🎉 Congratulations! You reached ${requiredCorrectAnswers} correct answers!`;
+      return `🎉 Congratulations! You won by reaching ${requiredCorrectAnswers} correct answers!`;
+    } else {
+      return `😔 You didn't reach the target this time. Come back tomorrow for a new challenge!`;
     }
-    
-    if (accuracy >= 90) return "Amazing! You're an expert at spotting AI text!";
-    if (accuracy >= 70) return "Great job! You have a good eye for AI-generated content.";
-    if (accuracy >= 50) return "Not bad! With practice, you'll get even better at identifying AI text.";
-    return "It's tricky! AI text can be hard to spot. Keep practicing!";
   };
 
   const getResultTitle = () => {
-    if (gameWon) return "Game Won! 🏆";
-    return "Your Results";
+    if (gameWon) return "🎉 You Won! 🏆";
+    return "😔 You Lost";
   };
 
   const getResultBadge = () => {
     if (gameWon) {
       return (
         <div className="inline-block bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
-          Game Won! 🏆
+          🎉 Victory! You reached the target score! 🏆
         </div>
       );
     }
     
     if (hasPlayedToday && gameDate) {
       return (
-        <div className="inline-block bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
-          Daily Challenge Complete
+        <div className="inline-block bg-red-100 text-red-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
+          😔 Challenge Failed - Didn't reach target score
         </div>
       );
     }
     
     return (
-      <div className="inline-block bg-gray-100 text-gray-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
-        Game Complete
+      <div className="inline-block bg-red-100 text-red-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
+        😔 Game Lost - Target not reached
       </div>
     );
   };
@@ -123,8 +120,8 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
               ) : (
                 <p className="text-gray-600">
                   {gameWon
-                    ? `You reached the target of ${requiredCorrectAnswers} correct answers!`
-                    : `Target: ${requiredCorrectAnswers} correct answers out of ${totalRounds} rounds`
+                    ? `🎯 You successfully reached the target of ${requiredCorrectAnswers} correct answers!`
+                    : `❌ You needed ${requiredCorrectAnswers} correct answers to win, but only got ${score}`
                   }
                 </p>
               )}
@@ -133,16 +130,16 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
           
           <div className="flex justify-center mb-8">
             <div className={`w-48 h-48 rounded-full flex items-center justify-center ${
-              gameWon ? 'bg-green-100' : 'bg-blue-100'
+              gameWon ? 'bg-green-100' : 'bg-red-100'
             }`}>
               <div className="text-center">
                 <div className={`text-5xl font-bold ${
-                  gameWon ? 'text-green-600' : 'text-blue-600'
+                  gameWon ? 'text-green-600' : 'text-red-600'
                 }`}>
                   {accuracy}%
                 </div>
                 <div className={`text-sm mt-1 ${
-                  gameWon ? 'text-green-800' : 'text-blue-800'
+                  gameWon ? 'text-green-800' : 'text-red-800'
                 }`}>
                   Accuracy
                 </div>
@@ -157,8 +154,13 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
             <p className="text-gray-600">
               Correct answers
             </p>
-            <p className="text-sm text-gray-500 mt-1">
-              {gameWon ? `Won with ${score} correct answers!` : `Needed ${requiredCorrectAnswers} to win`}
+            <p className={`text-sm mt-1 font-medium ${
+              gameWon ? 'text-green-600' : 'text-red-600'
+            }`}>
+              {gameWon
+                ? `🎉 Victory! You reached ${score}/${requiredCorrectAnswers} required answers!`
+                : `💔 Defeat! You got ${score}/${requiredCorrectAnswers} required answers`
+              }
             </p>
           </div>
           
