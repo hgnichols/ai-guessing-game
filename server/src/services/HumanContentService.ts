@@ -80,27 +80,52 @@ export class HumanContentService {
   ];
 
   /**
-   * Fetches a random human-written paragraph from various sources
+   * Fetches a random human-written paragraph from various sources with retry logic
    */
   async fetchRandomHumanContent(): Promise<HumanContent | null> {
     const sources = ['medium', 'arxiv', 'reddit'];
-    const randomSource = sources[Math.floor(Math.random() * sources.length)];
+    const maxAttempts = 10; // Try up to 10 times across all sources
+    let attempts = 0;
     
-    try {
-      switch (randomSource) {
-        case 'medium':
-          return await this.fetchFromMedium();
-        case 'arxiv':
-          return await this.fetchFromArxiv();
-        case 'reddit':
-          return await this.fetchFromReddit();
-        default:
-          return this.getFallbackContent();
+    while (attempts < maxAttempts) {
+      attempts++;
+      const randomSource = sources[Math.floor(Math.random() * sources.length)];
+      
+      try {
+        let content: HumanContent | null = null;
+        
+        switch (randomSource) {
+          case 'medium':
+            content = await this.fetchFromMedium();
+            break;
+          case 'arxiv':
+            content = await this.fetchFromArxiv();
+            break;
+          case 'reddit':
+            content = await this.fetchFromReddit();
+            break;
+        }
+        
+        // If we got valid content, return it
+        if (content) {
+          console.log(`✅ Successfully fetched content from ${randomSource} on attempt ${attempts}`);
+          return content;
+        }
+        
+        console.log(`⚠️ No valid content from ${randomSource}, attempt ${attempts}/${maxAttempts}`);
+        
+        // Add small delay between attempts to be respectful to APIs
+        if (attempts % 3 === 0) {
+          await this.sleep(500);
+        }
+        
+      } catch (error) {
+        console.warn(`❌ Error fetching from ${randomSource} (attempt ${attempts}):`, (error as Error).message);
       }
-    } catch (error) {
-      console.warn(`Error fetching from ${randomSource}:`, (error as Error).message);
-      return this.getFallbackContent();
     }
+    
+    console.log(`⚠️ All ${maxAttempts} attempts failed, using fallback content`);
+    return this.getFallbackContent();
   }
 
   /**
@@ -154,28 +179,43 @@ export class HumanContentService {
     
     if (items.length === 0) return null;
     
-    const randomItem = items.eq(Math.floor(Math.random() * items.length));
-    const title = randomItem.find('title').text();
-    const description = randomItem.find('description').text();
-    const link = randomItem.find('link').text();
+    // Try multiple items from the feed until we find valid content
+    const maxItemAttempts = Math.min(5, items.length);
+    const triedIndices = new Set<number>();
     
-    // Extract text from description (remove HTML)
-    const descriptionDoc = cheerio.load(description);
-    const textContent = descriptionDoc('*').text();
-    const paragraphs = this.extractParagraphs(textContent);
-    const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
+    for (let attempt = 0; attempt < maxItemAttempts; attempt++) {
+      let randomIndex: number;
+      do {
+        randomIndex = Math.floor(Math.random() * items.length);
+      } while (triedIndices.has(randomIndex));
+      
+      triedIndices.add(randomIndex);
+      
+      const item = items.eq(randomIndex);
+      const title = item.find('title').text();
+      const description = item.find('description').text();
+      const link = item.find('link').text();
+      
+      // Extract text from description (remove HTML)
+      const descriptionDoc = cheerio.load(description);
+      const textContent = descriptionDoc('*').text();
+      const paragraphs = this.extractParagraphs(textContent);
+      const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p) && this.isValidMediumContent(p));
+      
+      if (validParagraphs.length > 0) {
+        const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
+        
+        return {
+          text: this.cleanText(selectedParagraph),
+          source: `Medium - ${title}`,
+          type: 'medium',
+          url: link,
+          title
+        };
+      }
+    }
     
-    if (validParagraphs.length === 0) return null;
-    
-    const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
-    
-    return {
-      text: this.cleanText(selectedParagraph),
-      source: `Medium - ${title}`,
-      type: 'medium',
-      url: link,
-      title
-    };
+    return null; // No valid content found after trying multiple items
   }
 
   private async fetchFromArxiv(): Promise<HumanContent | null> {
@@ -224,30 +264,53 @@ export class HumanContentService {
     
     if (validPosts.length === 0) return null;
     
-    const randomPost = validPosts[Math.floor(Math.random() * validPosts.length)];
-    const title = randomPost.data.title;
-    const selftext = randomPost.data.selftext;
+    // Try multiple posts until we find one with valid paragraphs
+    const maxPostAttempts = Math.min(3, validPosts.length);
+    const triedIndices = new Set<number>();
     
-    const paragraphs = this.extractParagraphs(selftext);
-    const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
+    for (let attempt = 0; attempt < maxPostAttempts; attempt++) {
+      let randomIndex: number;
+      do {
+        randomIndex = Math.floor(Math.random() * validPosts.length);
+      } while (triedIndices.has(randomIndex));
+      
+      triedIndices.add(randomIndex);
+      
+      const post = validPosts[randomIndex];
+      const title = post.data.title;
+      const selftext = post.data.selftext;
+      
+      const paragraphs = this.extractParagraphs(selftext);
+      const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
+      
+      if (validParagraphs.length > 0) {
+        const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
+        
+        return {
+          text: this.cleanText(selectedParagraph),
+          source: `Reddit - ${title}`,
+          type: 'reddit',
+          title
+        };
+      }
+    }
     
-    if (validParagraphs.length === 0) return null;
-    
-    const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
-    
-    return {
-      text: this.cleanText(selectedParagraph),
-      source: `Reddit - ${title}`,
-      type: 'reddit',
-      title
-    };
+    return null; // No valid content found after trying multiple posts
   }
 
   private extractParagraphs(text: string): string[] {
-    // Split by double newlines or periods followed by spaces
-    const paragraphs = text.split(/\n\s*\n|\. {2,}/)
+    // Split by double newlines, periods followed by spaces, or sentence boundaries
+    const paragraphs = text.split(/\n\s*\n|\. {2,}|\.\s*\n/)
       .map(p => p.trim())
-      .filter(p => p.length > 50);
+      .filter(p => {
+        // More stringent filtering for paragraph quality
+        return p.length > 50 &&
+               p.length < 1000 && // Not too long
+               p.split(/\s+/).length >= 8 && // At least 8 words
+               /[.!?]$/.test(p) && // Ends with proper punctuation
+               !/^(The post|This article|Originally published|Continue reading)/i.test(p) && // Not metadata
+               !/^(Tags?:|Categories?:|Filed under)/i.test(p); // Not categorization text
+      });
     
     return paragraphs;
   }
@@ -272,6 +335,19 @@ export class HumanContentService {
     text = text.replace(/['']/g, "'");
     text = text.trim();
     
+    // Remove Medium-specific content issues
+    text = text.replace(/Continue Reading/gi, '');
+    text = text.replace(/Read More/gi, '');
+    text = text.replace(/\.\.\./g, '');
+    text = text.replace(/…/g, '');
+    text = text.replace(/\[…\]/g, '');
+    text = text.replace(/\(cont\.\)/gi, '');
+    text = text.replace(/\(continued\)/gi, '');
+    text = text.replace(/Click here to read more/gi, '');
+    text = text.replace(/Read the full story/gi, '');
+    text = text.replace(/View original/gi, '');
+    text = text.replace(/Originally published at/gi, '');
+    
     // Remove Reddit-specific formatting
     text = text.replace(/\[removed\]/gi, '');
     text = text.replace(/\[deleted\]/gi, '');
@@ -283,6 +359,25 @@ export class HumanContentService {
     text = text.replace(/u\/\w+/gi, '');
     
     return text.trim();
+  }
+
+  private isValidMediumContent(text: string): boolean {
+    // Check for common Medium truncation indicators
+    const invalidPatterns = [
+      /continue reading/i,
+      /read more/i,
+      /click here to read/i,
+      /read the full story/i,
+      /view original/i,
+      /originally published at/i,
+      /\.\.\.$/, // ends with ellipsis
+      /…$/, // ends with ellipsis character
+      /\[…\]/, // contains ellipsis in brackets
+      /\(cont\.\)/i,
+      /\(continued\)/i
+    ];
+    
+    return !invalidPatterns.some(pattern => pattern.test(text));
   }
 
   private getFallbackContent(): HumanContent {
