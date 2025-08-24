@@ -7,6 +7,7 @@ import GameScreen from './components/screens/GameScreen';
 import ResultsScreen from './components/screens/ResultsScreen';
 import TermsOfService from './components/screens/TermsOfService';
 import PrivacyPolicy from './components/screens/PrivacyPolicy';
+import OldGameBanner from './components/common/OldGameBanner';
 
 function GameApp() {
   const {
@@ -17,6 +18,7 @@ function GameApp() {
     getAccuracy,
     isLoading,
     forceRefreshContent,
+    clearOldGameAndStartFresh,
   } = useGameState();
 
   // Discord integration (only active when running in Discord)
@@ -173,6 +175,16 @@ function GameApp() {
           🎮 Playing as {discord.userDisplayName} in Discord
         </div>
       )}
+      
+      {/* Show old game banner if detected, but not on results screen */}
+      {state.hasOldGame && !state.gameFinished && (
+        <OldGameBanner
+          oldGameDate={state.oldGameDate}
+          onStartLatestGame={clearOldGameAndStartFresh}
+          isLoading={isLoading}
+        />
+      )}
+      
       {renderScreen()}
     </div>
   );

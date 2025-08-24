@@ -83,6 +83,9 @@ export interface GameState {
   hasPlayedToday: boolean;
   gameDate?: Date;
   requiredCorrectAnswers: number;
+  // Old game detection
+  hasOldGame: boolean;
+  oldGameDate?: Date;
 }
 
 // User selection tracking

@@ -18,6 +18,8 @@ const initialState: GameState = {
   dailyGameData: undefined,
   gameDate: undefined,
   requiredCorrectAnswers: 8, // Default value, will be updated from config
+  hasOldGame: false,
+  oldGameDate: undefined,
 };
 
 
@@ -74,7 +76,12 @@ const loadGameProgress = (): GameProgress | null => {
   }
 };
 
-const clearGameProgress = (): void => {
+const clearGameProgress = (forceClean: boolean = false): void => {
+  // Only clear if game was started or if explicitly forced (for cleanup after game completion)
+  if (!forceClean) {
+    return;
+  }
+  
   try {
     localStorage.removeItem(GAME_PROGRESS_KEY);
   } catch (error) {
@@ -99,23 +106,23 @@ export const useGameState = () => {
     if (state.dailyGameData && !state.hasPlayedToday && !state.gameStarted) {
       const savedProgress = loadGameProgress();
       
-      if (savedProgress &&
-          savedProgress.dailyGameSetId === state.dailyGameData.gameSet.id &&
-          savedProgress.gameStarted) {
-        
+      if (savedProgress && savedProgress.gameStarted) {
         // Validate that the saved progress matches current daily game
         const currentGameDate = state.gameDate?.toISOString();
         const savedGameDate = savedProgress.gameDate;
+        const currentGameSetId = state.dailyGameData.gameSet.id;
+        const savedGameSetId = savedProgress.dailyGameSetId;
         
-        if (currentGameDate === savedGameDate && savedProgress.currentRound <= savedProgress.totalRounds) {
-          // Always use current database values for game balance, not saved values
+        // Check if this is the same game set and date
+        if (currentGameSetId === savedGameSetId && currentGameDate === savedGameDate && savedProgress.currentRound <= savedProgress.totalRounds) {
+          // Same game set - restore progress
           const currentTotalRounds = state.dailyGameData.textPairs.length;
           const currentRequiredCorrectAnswers = state.dailyGameData.gameSet.challengeTargetScore;
           
           // If saved progress is beyond current game's max rounds, clear it
           if (savedProgress.currentRound > currentTotalRounds) {
             console.log('Clearing outdated saved progress - current round exceeds new max rounds');
-            clearGameProgress();
+            clearGameProgress(true);
             return;
           }
           
@@ -130,6 +137,29 @@ export const useGameState = () => {
             currentAIText: savedProgress.currentAIText,
             currentHumanText: savedProgress.currentHumanText,
           }));
+        } else if (savedGameSetId !== currentGameSetId || savedGameDate !== currentGameDate) {
+          // Different game set or date - show old game banner but allow continuing the old game
+          console.log('Detected old game from different date/set:', {
+            savedGameDate,
+            currentGameDate,
+            savedGameSetId,
+            currentGameSetId
+          });
+          
+          // Still restore the old game progress so user can continue if they want
+          setState(prev => ({
+            ...prev,
+            currentRound: savedProgress.currentRound,
+            score: savedProgress.score,
+            totalRounds: savedProgress.totalRounds, // Use saved values for old game
+            gameStarted: savedProgress.gameStarted,
+            requiredCorrectAnswers: prev.requiredCorrectAnswers, // Keep current required answers
+            userSelections: savedProgress.userSelections || [],
+            currentAIText: savedProgress.currentAIText,
+            currentHumanText: savedProgress.currentHumanText,
+            hasOldGame: true,
+            oldGameDate: savedGameDate ? new Date(savedGameDate) : undefined,
+          }));
         }
       }
     }
@@ -142,7 +172,7 @@ export const useGameState = () => {
     }
   }, [state]);
 
-  // Check if user has played today
+  // Check if user has played today - but don't write to localStorage until game starts
   useEffect(() => {
     const today = new Date().toDateString();
     const lastPlayedDate = localStorage.getItem('lastPlayDate');
@@ -185,6 +215,26 @@ export const useGameState = () => {
           // Update with current database values
           const updatedTotalRounds = dailyGameData.textPairs.length;
           const updatedRequiredCorrectAnswers = dailyGameData.gameSet.challengeTargetScore;
+          
+          // Check if this is a different game set than what the user completed
+          const currentGameSetId = dailyGameData.gameSet.id;
+          const wasOnDifferentGameSet = prev.dailyGameData && prev.dailyGameData.gameSet.id !== currentGameSetId;
+          
+          // If user finished a game but there's a new game set available, reset to allow new game
+          const shouldResetForNewGame = prev.gameFinished && prev.hasPlayedToday && wasOnDifferentGameSet && !hasPlayedToday;
+          
+          if (shouldResetForNewGame) {
+            console.log('New game set detected after completion, resetting to allow new game');
+            return {
+              ...initialState,
+              sessionId: prev.sessionId,
+              dailyGameData,
+              gameDate: new Date(new Date(dailyGameData.gameSet.date).toDateString()),
+              hasPlayedToday: false, // Reset to allow new game
+              requiredCorrectAnswers: updatedRequiredCorrectAnswers,
+              totalRounds: updatedTotalRounds,
+            };
+          }
           
           return {
             ...prev,
@@ -374,8 +424,8 @@ export const useGameState = () => {
       gameFinished: isGameFinished,
     }));
 
-    // If game is finished, mark as played today
-    if (isGameFinished) {
+    // If game is finished, mark as played today - only save to localStorage if game was actually started
+    if (isGameFinished && state.gameStarted) {
       const today = new Date().toDateString();
       localStorage.setItem('lastPlayDate', today);
       setState(prev => ({ ...prev, hasPlayedToday: true }));
@@ -401,9 +451,14 @@ export const useGameState = () => {
           })
         });
 
-        // Clear saved progress when game is completed
-        clearGameProgress();
-        setState(prev => ({ ...prev, hasPlayedToday: true }));
+        // Clear saved progress when game is completed and clear old game state
+        clearGameProgress(true);
+        setState(prev => ({
+          ...prev,
+          hasPlayedToday: true,
+          hasOldGame: false,
+          oldGameDate: undefined,
+        }));
       } catch (error) {
         console.error('Error saving game result:', error);
       }
@@ -442,7 +497,7 @@ export const useGameState = () => {
       }
       
       // Clear saved progress when resetting
-      clearGameProgress();
+      clearGameProgress(true);
       
       return {
         ...initialState,
@@ -483,10 +538,9 @@ export const useGameState = () => {
       if (response.ok) {
         const { hasNewContent } = await response.json();
         if (hasNewContent) {
-          // Refresh today's game data and reset game state
+          // Refresh today's game data - this will trigger the old game detection logic
           await checkTodayGameStatus(state.sessionId);
-          // Clear any saved progress since there's new content
-          clearGameProgress();
+          // Don't automatically clear progress - let the user decide via the banner
         }
         return hasNewContent;
       }
@@ -504,43 +558,57 @@ export const useGameState = () => {
     
     setIsLoading(true);
     try {
-      // First check if there's actually new content available
-      const response = await discordFetch(API_ENDPOINTS.DAILY_GAME_NEW_CONTENT, {
-        headers: {
-          'x-session-id': state.sessionId
-        }
-      });
+      // Store the current game set ID to compare
+      const currentGameSetId = state.dailyGameData?.gameSet.id;
       
-      if (response.ok) {
-        const { hasNewContent } = await response.json();
-        
-        if (hasNewContent) {
-          // There's new content, refresh and reset the game
-          await checkTodayGameStatus(state.sessionId);
-          clearGameProgress();
-          setState(prev => ({
-            ...initialState,
-            sessionId: prev.sessionId,
-            dailyGameData: prev.dailyGameData,
-            gameDate: prev.gameDate,
-            hasPlayedToday: false, // Reset this to allow new game
-          }));
-          return true;
-        } else {
-          // No new content available
-          return false;
-        }
-      } else {
-        // Error checking for new content
-        return false;
-      }
+      // Force refresh by getting the latest game data
+      await checkTodayGameStatus(state.sessionId);
+      
+      // Check if we got a different game set after refresh
+      // Note: We need to check the state after the async operation completes
+      // For now, we'll assume there's new content if the refresh was successful
+      // The actual comparison will happen in the useEffect that handles game progress restoration
+      
+      // Clear progress and reset to allow new game
+      clearGameProgress(true);
+      setState(prev => ({
+        ...initialState,
+        sessionId: prev.sessionId,
+        dailyGameData: prev.dailyGameData,
+        gameDate: prev.gameDate,
+        hasPlayedToday: false, // Reset this to allow new game
+        requiredCorrectAnswers: prev.dailyGameData?.gameSet.challengeTargetScore || prev.requiredCorrectAnswers,
+        totalRounds: prev.dailyGameData?.textPairs.length || 0,
+      }));
+      
+      // Return true to indicate we attempted a refresh
+      // The UI will show appropriate messaging based on the new state
+      return true;
     } catch (error) {
-      console.error('Error checking for new content:', error);
+      console.error('Error refreshing content:', error);
       return false;
     } finally {
       setIsLoading(false);
     }
-  }, [state.sessionId, checkTodayGameStatus]);
+  }, [state.sessionId, state.dailyGameData, checkTodayGameStatus]);
+
+  const clearOldGameAndStartFresh = useCallback(() => {
+    // Clear the old saved progress
+    clearGameProgress(true);
+    
+    // Reset to initial state but keep the daily game data and session
+    setState(prev => ({
+      ...initialState,
+      sessionId: prev.sessionId,
+      dailyGameData: prev.dailyGameData,
+      gameDate: prev.gameDate,
+      hasPlayedToday: prev.hasPlayedToday,
+      requiredCorrectAnswers: prev.dailyGameData?.gameSet.challengeTargetScore || prev.requiredCorrectAnswers,
+      totalRounds: prev.dailyGameData?.textPairs.length || 0,
+      hasOldGame: false,
+      oldGameDate: undefined,
+    }));
+  }, []);
 
   return {
     state,
@@ -554,5 +622,6 @@ export const useGameState = () => {
     startDailyGame,
     gameConfig,
     fetchGameConfig,
+    clearOldGameAndStartFresh,
   };
 };
