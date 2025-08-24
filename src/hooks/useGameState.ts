@@ -553,44 +553,6 @@ export const useGameState = () => {
     return false;
   }, [state.sessionId, checkTodayGameStatus]);
 
-  const forceRefreshContent = useCallback(async () => {
-    if (!state.sessionId) return false;
-    
-    setIsLoading(true);
-    try {
-      // Store the current game set ID to compare
-      const currentGameSetId = state.dailyGameData?.gameSet.id;
-      
-      // Force refresh by getting the latest game data
-      await checkTodayGameStatus(state.sessionId);
-      
-      // Check if we got a different game set after refresh
-      // Note: We need to check the state after the async operation completes
-      // For now, we'll assume there's new content if the refresh was successful
-      // The actual comparison will happen in the useEffect that handles game progress restoration
-      
-      // Clear progress and reset to allow new game
-      clearGameProgress(true);
-      setState(prev => ({
-        ...initialState,
-        sessionId: prev.sessionId,
-        dailyGameData: prev.dailyGameData,
-        gameDate: prev.gameDate,
-        hasPlayedToday: false, // Reset this to allow new game
-        requiredCorrectAnswers: prev.dailyGameData?.gameSet.challengeTargetScore || prev.requiredCorrectAnswers,
-        totalRounds: prev.dailyGameData?.textPairs.length || 0,
-      }));
-      
-      // Return true to indicate we attempted a refresh
-      // The UI will show appropriate messaging based on the new state
-      return true;
-    } catch (error) {
-      console.error('Error refreshing content:', error);
-      return false;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [state.sessionId, state.dailyGameData, checkTodayGameStatus]);
 
   const clearOldGameAndStartFresh = useCallback(() => {
     // Clear the old saved progress
@@ -618,7 +580,6 @@ export const useGameState = () => {
     getAccuracy,
     isLoading,
     checkForNewContent,
-    forceRefreshContent,
     startDailyGame,
     gameConfig,
     fetchGameConfig,

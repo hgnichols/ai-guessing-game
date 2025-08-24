@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import Container from '../common/Container';
 import Header from '../layout/Header';
 import Button from '../common/Button';
@@ -13,7 +13,6 @@ interface ResultsScreenProps {
   onPlayAgain: (() => void) | null;
   hasPlayedToday?: boolean;
   gameDate?: Date;
-  onCheckNewContent?: () => Promise<boolean>;
   requiredCorrectAnswers?: number;
 }
 
@@ -25,35 +24,8 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   onPlayAgain,
   hasPlayedToday = false,
   gameDate,
-  onCheckNewContent,
   requiredCorrectAnswers = 8,
 }) => {
-  const [isCheckingContent, setIsCheckingContent] = useState(false);
-  const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
-
-  const handleCheckNewContent = async () => {
-    if (!onCheckNewContent) return;
-    
-    setIsCheckingContent(true);
-    setRefreshMessage(null);
-    try {
-      const success = await onCheckNewContent();
-      if (success) {
-        // Content was refreshed, user will see the updated state
-        setRefreshMessage('New content found! You can now play a new game.');
-        console.log('New content found and loaded!');
-      } else {
-        // No new content available
-        setRefreshMessage('No new content available yet. Check back later!');
-        console.log('No new content available');
-      }
-    } catch (error) {
-      console.error('Error refreshing content:', error);
-      setRefreshMessage('Error refreshing content. Please try again.');
-    } finally {
-      setIsCheckingContent(false);
-    }
-  };
   
   // Determine if game was won
   const gameWon = score >= requiredCorrectAnswers;
@@ -216,27 +188,6 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
               <p className="text-gray-500">
                 Your results have been saved. Check back tomorrow for a new challenge!
               </p>
-              {onCheckNewContent && (
-                <div className="space-y-3">
-                  <Button
-                    onClick={handleCheckNewContent}
-                    variant="secondary"
-                    size="large"
-                    disabled={isCheckingContent}
-                  >
-                    {isCheckingContent ? 'Refreshing Content...' : 'Refresh Content'}
-                  </Button>
-                  {refreshMessage && (
-                    <div className={`p-3 rounded-lg text-sm ${
-                      refreshMessage.includes('New content found')
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-blue-100 text-blue-800'
-                    }`}>
-                      {refreshMessage}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           )}
         </div>

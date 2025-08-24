@@ -17,7 +17,6 @@ function GameApp() {
     resetGame,
     getAccuracy,
     isLoading,
-    forceRefreshContent,
     clearOldGameAndStartFresh,
   } = useGameState();
 
@@ -103,7 +102,6 @@ function GameApp() {
           onPlayAgain={null} // No play again for daily games
           hasPlayedToday={true}
           gameDate={state.gameDate}
-          onCheckNewContent={forceRefreshContent}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
         />
       );
@@ -120,7 +118,6 @@ function GameApp() {
           onPlayAgain={null}
           hasPlayedToday={state.hasPlayedToday}
           gameDate={state.gameDate}
-          onCheckNewContent={forceRefreshContent}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
         />
       );
