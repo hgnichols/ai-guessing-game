@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 export interface HumanContent {
   text: string;
   source: string;
-  type: 'medium' | 'arxiv' | 'goodreads' | 'reddit' | 'fallback';
+  type: 'wikipedia' | 'arxiv' | 'bbc' | 'gutenberg' | 'hackernews' | 'reddit' | 'fallback';
   url?: string;
   title?: string;
   author?: string;
@@ -26,16 +26,34 @@ export class HumanContentService {
   };
 
   private readonly sources = {
-    // Medium RSS feeds for different topics
-    medium: [
-      'https://medium.com/feed/tag/technology',
-      'https://medium.com/feed/tag/science',
-      'https://medium.com/feed/tag/psychology',
-      'https://medium.com/feed/tag/philosophy',
-      'https://medium.com/feed/tag/history',
-      'https://medium.com/feed/tag/culture',
-      'https://medium.com/feed/tag/education',
-      'https://medium.com/feed/tag/health'
+    // Wikipedia API for reliable, complete content
+    wikipedia: {
+      api: 'https://en.wikipedia.org/api/rest_v1/page/random/summary',
+      categories: [
+        'https://en.wikipedia.org/api/rest_v1/page/random/summary',
+        'https://en.wikipedia.org/w/api.php?action=query&format=json&list=random&rnnamespace=0&rnlimit=10'
+      ]
+    },
+    
+    // BBC News RSS feeds for current events
+    bbc: [
+      'https://feeds.bbci.co.uk/news/rss.xml',
+      'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml',
+      'https://feeds.bbci.co.uk/news/technology/rss.xml',
+      'https://feeds.bbci.co.uk/news/health/rss.xml',
+      'https://feeds.bbci.co.uk/news/education/rss.xml'
+    ],
+    
+    // Project Gutenberg for classic literature
+    gutenberg: {
+      search: 'https://www.gutenberg.org/ebooks/search/?query=',
+      topics: ['philosophy', 'science', 'history', 'literature', 'psychology']
+    },
+    
+    // Hacker News for technology discussions
+    hackernews: [
+      'https://hacker-news.firebaseio.com/v0/topstories.json',
+      'https://hacker-news.firebaseio.com/v0/beststories.json'
     ],
     
     // arXiv API for academic abstracts
@@ -83,7 +101,7 @@ export class HumanContentService {
    * Fetches a random human-written paragraph from various sources with retry logic
    */
   async fetchRandomHumanContent(): Promise<HumanContent | null> {
-    const sources = ['medium', 'arxiv', 'reddit'];
+    const sources = ['wikipedia', 'bbc', 'arxiv', 'hackernews', 'reddit', 'gutenberg'];
     const maxAttempts = 10; // Try up to 10 times across all sources
     let attempts = 0;
     
@@ -95,19 +113,27 @@ export class HumanContentService {
         let content: HumanContent | null = null;
         
         switch (randomSource) {
-          case 'medium':
-            content = await this.fetchFromMedium();
+          case 'wikipedia':
+            content = await this.fetchFromWikipedia();
+            break;
+          case 'bbc':
+            content = await this.fetchFromBBC();
             break;
           case 'arxiv':
             content = await this.fetchFromArxiv();
             break;
+          case 'hackernews':
+            content = await this.fetchFromHackerNews();
+            break;
           case 'reddit':
             content = await this.fetchFromReddit();
             break;
+          case 'gutenberg':
+            content = await this.fetchFromGutenberg();
+            break;
         }
         
-        // If we got valid content, return it
-        if (content) {
+        if (content) {    
           console.log(`✅ Successfully fetched content from ${randomSource} on attempt ${attempts}`);
           return content;
         }
@@ -164,8 +190,39 @@ export class HumanContentService {
     return results;
   }
 
-  private async fetchFromMedium(): Promise<HumanContent | null> {
-    const randomFeed = this.sources.medium[Math.floor(Math.random() * this.sources.medium.length)];
+  private async fetchFromWikipedia(): Promise<HumanContent | null> {
+    const response = await axios.get(this.sources.wikipedia.api, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      timeout: 10000
+    });
+    
+    if (!response.data || !response.data.extract) return null;
+    
+    const title = response.data.title;
+    const extract = response.data.extract;
+    const url = response.data.content_urls?.desktop?.page;
+    
+    // Split extract into paragraphs and find suitable ones
+    const paragraphs = this.extractParagraphs(extract);
+    const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
+    
+    if (validParagraphs.length === 0) return null;
+    
+    const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
+    
+    return {
+      text: this.cleanText(selectedParagraph),
+      source: `Wikipedia - ${title}`,
+      type: 'wikipedia',
+      url,
+      title
+    };
+  }
+
+  private async fetchFromBBC(): Promise<HumanContent | null> {
+    const randomFeed = this.sources.bbc[Math.floor(Math.random() * this.sources.bbc.length)];
     
     const response = await axios.get(randomFeed, {
       headers: {
@@ -179,43 +236,82 @@ export class HumanContentService {
     
     if (items.length === 0) return null;
     
-    // Try multiple items from the feed until we find valid content
-    const maxItemAttempts = Math.min(5, items.length);
-    const triedIndices = new Set<number>();
+    const randomItem = items.eq(Math.floor(Math.random() * items.length));
+    const title = randomItem.find('title').text();
+    const description = randomItem.find('description').text();
+    const link = randomItem.find('link').text();
     
-    for (let attempt = 0; attempt < maxItemAttempts; attempt++) {
-      let randomIndex: number;
-      do {
-        randomIndex = Math.floor(Math.random() * items.length);
-      } while (triedIndices.has(randomIndex));
-      
-      triedIndices.add(randomIndex);
-      
-      const item = items.eq(randomIndex);
-      const title = item.find('title').text();
-      const description = item.find('description').text();
-      const link = item.find('link').text();
-      
-      // Extract text from description (remove HTML)
-      const descriptionDoc = cheerio.load(description);
-      const textContent = descriptionDoc('*').text();
-      const paragraphs = this.extractParagraphs(textContent);
-      const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p) && this.isValidMediumContent(p));
-      
-      if (validParagraphs.length > 0) {
-        const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
-        
-        return {
-          text: this.cleanText(selectedParagraph),
-          source: `Medium - ${title}`,
-          type: 'medium',
-          url: link,
-          title
-        };
-      }
-    }
+    // Extract text from description (remove HTML)
+    const descriptionDoc = cheerio.load(description);
+    const textContent = descriptionDoc('*').text();
     
-    return null; // No valid content found after trying multiple items
+    const paragraphs = this.extractParagraphs(textContent);
+    const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
+    
+    if (validParagraphs.length === 0) return null;
+    
+    const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
+    
+    return {
+      text: this.cleanText(selectedParagraph),
+      source: `BBC News - ${title}`,
+      type: 'bbc',
+      url: link,
+      title
+    };
+  }
+
+  private async fetchFromHackerNews(): Promise<HumanContent | null> {
+    const randomEndpoint = this.sources.hackernews[Math.floor(Math.random() * this.sources.hackernews.length)];
+    
+    // Get list of story IDs
+    const storiesResponse = await axios.get(randomEndpoint, {
+      timeout: 10000
+    });
+    
+    if (!storiesResponse.data || storiesResponse.data.length === 0) return null;
+    
+    // Get a random story from the first 30 stories
+    const storyIds = storiesResponse.data.slice(0, 30);
+    const randomStoryId = storyIds[Math.floor(Math.random() * storyIds.length)];
+    
+    // Get story details
+    const storyResponse = await axios.get(`https://hacker-news.firebaseio.com/v0/item/${randomStoryId}.json`, {
+      timeout: 10000
+    });
+    
+    const story = storyResponse.data;
+    if (!story || !story.text) return null;
+    
+    // Extract text content
+    const textDoc = cheerio.load(story.text);
+    const textContent = textDoc('*').text();
+    
+    const paragraphs = this.extractParagraphs(textContent);
+    const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
+    
+    if (validParagraphs.length === 0) return null;
+    
+    const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
+    
+    return {
+      text: this.cleanText(selectedParagraph),
+      source: `Hacker News - ${story.title}`,
+      type: 'hackernews',
+      url: `https://news.ycombinator.com/item?id=${randomStoryId}`,
+      title: story.title
+    };
+  }
+
+  private async fetchFromGutenberg(): Promise<HumanContent | null> {
+    // For Project Gutenberg, we'll use a simple approach with some classic works
+    // In a real implementation, you might want to use their API or RSS feeds
+    // For now, we'll return null and let it fall back to other sources
+    // This is because Project Gutenberg's search doesn't provide easy text extraction
+    // In a production environment, you'd want to implement proper text extraction
+    
+    console.log('Project Gutenberg source not yet fully implemented, falling back to other sources');
+    return null;
   }
 
   private async fetchFromArxiv(): Promise<HumanContent | null> {
@@ -308,8 +404,9 @@ export class HumanContentService {
                p.length < 1000 && // Not too long
                p.split(/\s+/).length >= 8 && // At least 8 words
                /[.!?]$/.test(p) && // Ends with proper punctuation
-               !/^(The post|This article|Originally published|Continue reading)/i.test(p) && // Not metadata
-               !/^(Tags?:|Categories?:|Filed under)/i.test(p); // Not categorization text
+               !/^(The post|This article|Originally published|Continue reading|Source:|Image:|Photo:)/i.test(p) && // Not metadata
+               !/^(Tags?:|Categories?:|Filed under|Related:|See also:)/i.test(p) && // Not categorization text
+               this.isValidContent(p); // Use our general content validation
       });
     
     return paragraphs;
@@ -335,18 +432,25 @@ export class HumanContentService {
     text = text.replace(/['']/g, "'");
     text = text.trim();
     
-    // Remove Medium-specific content issues
-    text = text.replace(/Continue Reading/gi, '');
-    text = text.replace(/Read More/gi, '');
+    // Remove common truncation indicators
+    text = text.replace(/continue\s+reading(\s+on\s+\w+)?\s*»?/gi, '');
+    text = text.replace(/read\s+more/gi, '');
+    text = text.replace(/see\s+more/gi, '');
+    text = text.replace(/learn\s+more/gi, '');
+    text = text.replace(/keep\s+reading/gi, '');
+    text = text.replace(/click\s+here\s+to\s+read\s+more/gi, '');
+    text = text.replace(/read\s+the\s+full\s+(story|article)/gi, '');
+    text = text.replace(/view\s+original/gi, '');
+    text = text.replace(/originally\s+published\s+at/gi, '');
+    text = text.replace(/full\s+article\s+at/gi, '');
+    
+    // Remove ellipsis and truncation indicators
     text = text.replace(/\.\.\./g, '');
     text = text.replace(/…/g, '');
     text = text.replace(/\[…\]/g, '');
     text = text.replace(/\(cont\.\)/gi, '');
     text = text.replace(/\(continued\)/gi, '');
-    text = text.replace(/Click here to read more/gi, '');
-    text = text.replace(/Read the full story/gi, '');
-    text = text.replace(/View original/gi, '');
-    text = text.replace(/Originally published at/gi, '');
+    text = text.replace(/»\s*$/g, ''); // Remove trailing » character
     
     // Remove Reddit-specific formatting
     text = text.replace(/\[removed\]/gi, '');
@@ -358,26 +462,46 @@ export class HumanContentService {
     text = text.replace(/r\/\w+/gi, '');
     text = text.replace(/u\/\w+/gi, '');
     
-    return text.trim();
+    // Remove Hacker News specific formatting
+    text = text.replace(/\[flagged\]/gi, '');
+    text = text.replace(/\[dead\]/gi, '');
+    
+    // Clean up any double spaces created by removals
+    text = text.replace(/\s+/g, ' ').trim();
+    
+    return text;
   }
 
-  private isValidMediumContent(text: string): boolean {
-    // Check for common Medium truncation indicators
-    const invalidPatterns = [
-      /continue reading/i,
-      /read more/i,
-      /click here to read/i,
-      /read the full story/i,
-      /view original/i,
-      /originally published at/i,
-      /\.\.\.$/, // ends with ellipsis
-      /…$/, // ends with ellipsis character
-      /\[…\]/, // contains ellipsis in brackets
-      /\(cont\.\)/i,
-      /\(continued\)/i
+  private isValidContent(text: string): boolean {
+    // Check for common truncation indicators that might appear in any source
+    const truncationIndicators = [
+      'continue reading',
+      'read more',
+      'click here to read',
+      'read the full story',
+      'see more',
+      'learn more',
+      'keep reading',
+      'view original',
+      'full article'
     ];
     
-    return !invalidPatterns.some(pattern => pattern.test(text));
+    const lowerText = text.toLowerCase();
+    for (const indicator of truncationIndicators) {
+      if (lowerText.includes(indicator)) {
+        console.log(`🚫 Rejected content containing "${indicator}": "${text.substring(0, 100)}..."`);
+        return false;
+      }
+    }
+    
+    // Check for ending with common truncation characters
+    const trimmedText = text.trim();
+    if (trimmedText.endsWith('»') || trimmedText.endsWith('...') || trimmedText.endsWith('…')) {
+      console.log(`🚫 Rejected content with truncation ending: "${text.substring(0, 100)}..."`);
+      return false;
+    }
+    
+    return true;
   }
 
   private getFallbackContent(): HumanContent {
