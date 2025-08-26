@@ -35,13 +35,16 @@ export class HumanContentService {
       ]
     },
     
-    // BBC News RSS feeds for current events
+    // BBC News RSS feeds for current events with alternative URLs
     bbc: [
       'https://feeds.bbci.co.uk/news/rss.xml',
       'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml',
       'https://feeds.bbci.co.uk/news/technology/rss.xml',
       'https://feeds.bbci.co.uk/news/health/rss.xml',
-      'https://feeds.bbci.co.uk/news/education/rss.xml'
+      'https://feeds.bbci.co.uk/news/education/rss.xml',
+      // Alternative BBC feeds in case primary ones fail
+      'http://feeds.bbci.co.uk/news/rss.xml',
+      'http://feeds.bbci.co.uk/news/technology/rss.xml'
     ],
     
     // Project Gutenberg for classic literature
@@ -56,8 +59,12 @@ export class HumanContentService {
       'https://hacker-news.firebaseio.com/v0/beststories.json'
     ],
     
-    // arXiv API for academic abstracts
-    arxiv: 'http://export.arxiv.org/api/query?search_query=all&start=0&max_results=50&sortBy=submittedDate&sortOrder=descending',
+    // arXiv API for academic abstracts with alternative URLs
+    arxiv: [
+      'http://export.arxiv.org/api/query?search_query=all&start=0&max_results=50&sortBy=submittedDate&sortOrder=descending',
+      'https://export.arxiv.org/api/query?search_query=all&start=0&max_results=50&sortBy=submittedDate&sortOrder=descending',
+      'http://arxiv.org/api/query?search_query=all&start=0&max_results=50&sortBy=submittedDate&sortOrder=descending'
+    ],
     
     // Reddit for long-form educational content
     reddit: [
@@ -191,45 +198,54 @@ export class HumanContentService {
   }
 
   private async fetchFromWikipedia(): Promise<HumanContent | null> {
-    const response = await axios.get(this.sources.wikipedia.api, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      },
-      timeout: 10000
-    });
-    
-    if (!response.data || !response.data.extract) return null;
-    
-    const title = response.data.title;
-    const extract = response.data.extract;
-    const url = response.data.content_urls?.desktop?.page;
-    
-    // Split extract into paragraphs and find suitable ones
-    const paragraphs = this.extractParagraphs(extract);
-    const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
-    
-    if (validParagraphs.length === 0) return null;
-    
-    const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
-    
-    return {
-      text: this.cleanText(selectedParagraph),
-      source: `Wikipedia - ${title}`,
-      type: 'wikipedia',
-      url,
-      title
-    };
+    return this.fetchWithRetry(async () => {
+      const response = await axios.get(this.sources.wikipedia.api, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        },
+        timeout: 15000
+      });
+      
+      if (!response.data || !response.data.extract) return null;
+      
+      const title = response.data.title;
+      const extract = response.data.extract;
+      const url = response.data.content_urls?.desktop?.page;
+      
+      // Split extract into paragraphs and find suitable ones
+      const paragraphs = this.extractParagraphs(extract);
+      const validParagraphs = paragraphs.filter(p => this.meetsConstraints(p));
+      
+      if (validParagraphs.length === 0) return null;
+      
+      const selectedParagraph = validParagraphs[Math.floor(Math.random() * validParagraphs.length)];
+      
+      return {
+        text: this.cleanText(selectedParagraph),
+        source: `Wikipedia - ${title}`,
+        type: 'wikipedia',
+        url,
+        title
+      };
+    }, 'wikipedia');
   }
 
   private async fetchFromBBC(): Promise<HumanContent | null> {
-    const randomFeed = this.sources.bbc[Math.floor(Math.random() * this.sources.bbc.length)];
-    
-    const response = await axios.get(randomFeed, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      },
-      timeout: 10000
-    });
+    return this.fetchWithRetry(async () => {
+      const randomFeed = this.sources.bbc[Math.floor(Math.random() * this.sources.bbc.length)];
+      
+      const response = await axios.get(randomFeed, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        },
+        timeout: 15000
+      });
+      
+      return this.processBBCResponse(response);
+    }, 'bbc');
+  }
+
+  private async processBBCResponse(response: any): Promise<HumanContent | null> {
     
     const $ = cheerio.load(response.data, { xmlMode: true });
     const items = $('item');
@@ -315,9 +331,18 @@ export class HumanContentService {
   }
 
   private async fetchFromArxiv(): Promise<HumanContent | null> {
-    const response = await axios.get(this.sources.arxiv, {
-      timeout: 10000
-    });
+    return this.fetchWithRetry(async () => {
+      const randomUrl = this.sources.arxiv[Math.floor(Math.random() * this.sources.arxiv.length)];
+      
+      const response = await axios.get(randomUrl, {
+        timeout: 15000
+      });
+      
+      return this.processArxivResponse(response);
+    }, 'arxiv');
+  }
+
+  private async processArxivResponse(response: any): Promise<HumanContent | null> {
     
     const $ = cheerio.load(response.data, { xmlMode: true });
     const entries = $('entry');
@@ -341,14 +366,21 @@ export class HumanContentService {
   }
 
   private async fetchFromReddit(): Promise<HumanContent | null> {
-    const randomSubreddit = this.sources.reddit[Math.floor(Math.random() * this.sources.reddit.length)];
-    
-    const response = await axios.get(randomSubreddit, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      },
-      timeout: 10000
-    });
+    return this.fetchWithRetry(async () => {
+      const randomSubreddit = this.sources.reddit[Math.floor(Math.random() * this.sources.reddit.length)];
+      
+      const response = await axios.get(randomSubreddit, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        },
+        timeout: 15000
+      });
+      
+      return this.processRedditResponse(response);
+    }, 'reddit');
+  }
+
+  private async processRedditResponse(response: any): Promise<HumanContent | null> {
     
     if (!response.data?.data?.children) return null;
     
@@ -526,6 +558,49 @@ export class HumanContentService {
 
   private sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Retry wrapper with exponential backoff for DNS and network issues
+   */
+  private async fetchWithRetry<T>(
+    fetchFn: () => Promise<T>,
+    sourceName: string,
+    maxRetries: number = 3
+  ): Promise<T | null> {
+    let lastError: Error | null = null;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`🔄 Attempting to fetch from ${sourceName} (attempt ${attempt}/${maxRetries})`);
+        const result = await fetchFn();
+        console.log(`✅ Successfully fetched from ${sourceName} on attempt ${attempt}`);
+        return result;
+      } catch (error) {
+        lastError = error as Error;
+        const errorMessage = lastError.message;
+        
+        // Check if it's a DNS resolution error
+        const isDnsError = errorMessage.includes('getaddrinfo') ||
+                          errorMessage.includes('EAI_AGAIN') ||
+                          errorMessage.includes('ENOTFOUND') ||
+                          errorMessage.includes('ECONNREFUSED') ||
+                          errorMessage.includes('timeout');
+        
+        console.warn(`❌ Error fetching from ${sourceName} (attempt ${attempt}): ${errorMessage}`);
+        
+        if (attempt < maxRetries && isDnsError) {
+          // Exponential backoff: 2s, 4s, 8s
+          const delay = Math.pow(2, attempt) * 1000;
+          console.log(`⏳ Waiting ${delay}ms before retry...`);
+          await this.sleep(delay);
+        } else if (attempt === maxRetries) {
+          console.error(`💥 All ${maxRetries} attempts failed for ${sourceName}. Last error: ${errorMessage}`);
+        }
+      }
+    }
+    
+    return null;
   }
 
   /**
