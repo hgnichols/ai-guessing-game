@@ -18,6 +18,8 @@ function GameApp() {
     getAccuracy,
     isLoading,
     clearOldGameAndStartFresh,
+    continueChallengeAfterPopup,
+    finishGameFromPopup,
   } = useGameState();
 
   // Discord integration (only active when running in Discord)
@@ -135,6 +137,9 @@ function GameApp() {
           onMakeSelection={makeSelection}
           isLoading={isLoading}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
+          showChallengeCompletedPopup={state.showChallengeCompletedPopup}
+          onContinueChallenge={continueChallengeAfterPopup}
+          onFinishGame={finishGameFromPopup}
         />
       );
     }

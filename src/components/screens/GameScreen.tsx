@@ -4,6 +4,7 @@ import Header from '../layout/Header';
 import ScoreDisplay from '../game/ScoreDisplay';
 import TextOption from '../game/TextOption';
 import FeedbackMessage from '../game/FeedbackMessage';
+import ChallengeCompletedPopup from '../game/ChallengeCompletedPopup';
 import { TextEntry } from '../../types';
 
 interface GameScreenProps {
@@ -15,6 +16,9 @@ interface GameScreenProps {
   onMakeSelection: (selectedText: string, isAI: boolean) => Promise<void>;
   isLoading: boolean;
   requiredCorrectAnswers?: number;
+  showChallengeCompletedPopup?: boolean;
+  onContinueChallenge?: () => void;
+  onFinishGame?: () => void;
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({
@@ -26,6 +30,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
   onMakeSelection,
   isLoading,
   requiredCorrectAnswers = 8,
+  showChallengeCompletedPopup = false,
+  onContinueChallenge,
+  onFinishGame,
 }) => {
   const [showFeedback, setShowFeedback] = useState(false);
   const [showFeedbackMessage, setShowFeedbackMessage] = useState(false);
@@ -149,24 +156,28 @@ const GameScreen: React.FC<GameScreenProps> = ({
           </div>
         ) : (
           <div className="relative">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8 mb-6 sm:mb-8">
-              <TextOption
-                key={`left-${aiText.id}-${humanText.id}-${currentRound}`}
-                text={aiOnLeft ? aiText.content : humanText.content}
-                isAI={aiOnLeft}
-                position="left"
-                onSelect={() => handleSelection('left')}
-                disabled={showFeedback}
-              />
+            <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-8 mb-6 sm:mb-8">
+              <div className="flex-1">
+                <TextOption
+                  key={`left-${aiText.id}-${humanText.id}-${currentRound}`}
+                  text={aiOnLeft ? aiText.content : humanText.content}
+                  isAI={aiOnLeft}
+                  position="left"
+                  onSelect={() => handleSelection('left')}
+                  disabled={showFeedback}
+                />
+              </div>
               
-              <TextOption
-                key={`right-${aiText.id}-${humanText.id}-${currentRound}`}
-                text={aiOnLeft ? humanText.content : aiText.content}
-                isAI={!aiOnLeft}
-                position="right"
-                onSelect={() => handleSelection('right')}
-                disabled={showFeedback}
-              />
+              <div className="flex-1">
+                <TextOption
+                  key={`right-${aiText.id}-${humanText.id}-${currentRound}`}
+                  text={aiOnLeft ? humanText.content : aiText.content}
+                  isAI={!aiOnLeft}
+                  position="right"
+                  onSelect={() => handleSelection('right')}
+                  disabled={showFeedback}
+                />
+              </div>
             </div>
             
             {/* Feedback message overlay */}
@@ -179,6 +190,18 @@ const GameScreen: React.FC<GameScreenProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* Challenge Completed Popup */}
+        {showChallengeCompletedPopup && onContinueChallenge && onFinishGame && (
+          <ChallengeCompletedPopup
+            score={score}
+            requiredCorrectAnswers={requiredCorrectAnswers}
+            currentRound={currentRound}
+            totalRounds={totalRounds}
+            onContinue={onContinueChallenge}
+            onViewResults={onFinishGame}
+          />
         )}
       </Container>
     </div>

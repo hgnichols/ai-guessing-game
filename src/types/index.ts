@@ -90,6 +90,9 @@ export interface GameState {
   currentlyPlayingGameSetId?: string;
   // Store the game data for the game currently being played (may be old game data)
   currentlyPlayingGameData?: DailyGameData;
+  // Challenge completion popup
+  showChallengeCompletedPopup: boolean;
+  challengeCompletedAndContinuing: boolean;
 }
 
 // User selection tracking

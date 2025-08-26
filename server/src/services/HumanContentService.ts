@@ -20,7 +20,7 @@ export interface ContentConstraints {
 export class HumanContentService {
   private readonly constraints: ContentConstraints = {
     minLength: 100,    // Minimum 100 characters
-    maxLength: 800,    // Maximum 800 characters
+    maxLength: 700,    // Maximum 700 characters
     minWords: 15,      // Minimum 15 words
     maxWords: 150      // Maximum 150 words
   };

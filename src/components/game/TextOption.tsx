@@ -38,13 +38,6 @@ const TextOption: React.FC<TextOptionProps> = ({
           {text}
         </p>
       </div>
-      
-      <div className="mt-4 pt-4 border-t border-dark-700">
-        <div className="flex items-center justify-center space-x-2 text-dark-400">
-          <div className="w-2 h-2 bg-primary-400 rounded-full animate-pulse"></div>
-          <span className="font-mono text-xs tracking-wider uppercase">Click to Select</span>
-        </div>
-      </div>
     </Card>
   );
 };

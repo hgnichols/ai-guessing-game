@@ -22,6 +22,8 @@ const initialState: GameState = {
   oldGameDate: undefined,
   currentlyPlayingGameSetId: undefined, // Track which game set the user is actually playing
   currentlyPlayingGameData: undefined, // Store the game data for the game currently being played
+  showChallengeCompletedPopup: false,
+  challengeCompletedAndContinuing: false,
 };
 
 
@@ -454,16 +456,27 @@ export const useGameState = () => {
 
     // Check game end conditions
     let isGameFinished = false;
+    let showChallengePopup = false;
     
-    // Game finishes when all rounds completed OR required correct answers reached
+    // Game finishes when all rounds completed
     const requiredCorrectAnswers = state.requiredCorrectAnswers;
-    isGameFinished = state.currentRound >= state.totalRounds || newScore >= requiredCorrectAnswers;
+    const allRoundsCompleted = state.currentRound >= state.totalRounds;
+    const challengeTargetReached = newScore >= requiredCorrectAnswers;
+    
+    // If challenge target is reached for the first time and there are still rounds left, show popup
+    if (challengeTargetReached && !allRoundsCompleted && !state.showChallengeCompletedPopup && !state.challengeCompletedAndContinuing) {
+      showChallengePopup = true;
+    } else if (allRoundsCompleted) {
+      // Game finishes when all rounds completed
+      isGameFinished = true;
+    }
 
     setState(prev => ({
       ...prev,
       score: newScore,
       userSelections: newSelections,
       gameFinished: isGameFinished,
+      showChallengeCompletedPopup: showChallengePopup,
     }));
 
     // If game is finished, mark as played today - only save to localStorage if game was actually started
@@ -660,6 +673,61 @@ export const useGameState = () => {
     }));
   }, [state.sessionId, checkTodayGameStatus]);
 
+  const continueChallengeAfterPopup = useCallback(() => {
+    setState(prev => ({
+      ...prev,
+      showChallengeCompletedPopup: false,
+      challengeCompletedAndContinuing: true,
+    }));
+  }, []);
+
+  const finishGameFromPopup = useCallback(() => {
+    setState(prev => ({
+      ...prev,
+      showChallengeCompletedPopup: false,
+      gameFinished: true,
+    }));
+
+    // If this is a daily game, save results
+    if (state.dailyGameData && state.sessionId) {
+      const saveResults = async () => {
+        try {
+          const accuracy = Math.round((state.score / state.userSelections.length) * 100);
+          
+          await discordFetch(API_ENDPOINTS.DAILY_GAME_RESULTS, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-session-id': state.sessionId!
+            },
+            body: JSON.stringify({
+              dailyGameSetId: state.currentlyPlayingGameSetId || state.dailyGameData!.gameSet.id,
+              score: state.score,
+              totalRounds: state.userSelections.length,
+              accuracy,
+              selections: state.userSelections
+            })
+          });
+
+          // Clear saved progress when game is completed
+          clearGameProgress(true);
+          setState(prev => ({
+            ...prev,
+            hasPlayedToday: true,
+          }));
+          
+          // Mark as played today
+          const today = new Date().toDateString();
+          localStorage.setItem('lastPlayDate', today);
+        } catch (error) {
+          console.error('Error saving game result:', error);
+        }
+      };
+      
+      saveResults();
+    }
+  }, [state.dailyGameData, state.sessionId, state.score, state.userSelections, state.currentlyPlayingGameSetId]);
+
   return {
     state,
     startGame,
@@ -672,5 +740,7 @@ export const useGameState = () => {
     gameConfig,
     fetchGameConfig,
     clearOldGameAndStartFresh,
+    continueChallengeAfterPopup,
+    finishGameFromPopup,
   };
 };
