@@ -12,7 +12,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
   const progressColor = score >= requiredCorrectAnswers ? 'bg-green-600' : 'bg-blue-600';
   
   return (
-    <div className="mb-8">
+    <div className="mb-4">
       <div className="flex justify-between items-center mb-2">
         <div className="text-lg font-semibold">
           Score: <span className="text-blue-600">

@@ -173,11 +173,11 @@ function GameApp() {
         </div>
       )}
       
-      {/* Show old game banner if detected, but not on results screen */}
-      {state.hasOldGame && !state.gameFinished && (
+      {/* Show old game banner if detected */}
+      {state.hasOldGame && (
         <OldGameBanner
           oldGameDate={state.oldGameDate}
-          onStartLatestGame={clearOldGameAndStartFresh}
+          onStartLatestGame={() => clearOldGameAndStartFresh()}
           isLoading={isLoading}
         />
       )}

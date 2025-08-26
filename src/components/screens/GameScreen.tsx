@@ -78,36 +78,22 @@ const GameScreen: React.FC<GameScreenProps> = ({
     <div className="min-h-screen bg-gray-50">
       <Header title="AI or Human?" showScore score={score} />
 
+      {/* Sticky Score Display */}
+      <div className="sticky top-0 z-20 bg-gray-50 border-b border-gray-200 shadow-sm py-3">
+        <Container>
+          <ScoreDisplay
+            score={score}
+            total={totalRounds}
+            current={currentRound}
+            requiredCorrectAnswers={requiredCorrectAnswers}
+          />
+        </Container>
+      </div>
+
       <Container>
-        <ScoreDisplay
-          score={score}
-          total={totalRounds}
-          current={currentRound}
-          requiredCorrectAnswers={requiredCorrectAnswers}
-        />
-
-        {/* Reserve space for feedback message */}
-        <div className="mb-5 flex justify-center items-center" style={{ minHeight: 40 }}>
-          {showFeedbackMessage && (
-            <FeedbackMessage
-              isCorrect={isCorrect}
-              message={feedbackMessage}
-            />
-          )}
-        </div>
-
-        <h2 className="text-2xl font-bold text-center mb-6">
+        <h2 className="text-2xl font-bold text-center mb-6 mt-4">
           Which text was written by AI?
         </h2>
-
-        {/* Show pairing information if available */}
-        {hasProperPairing && (
-          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p className="text-sm text-blue-700 text-center">
-              The AI text below was generated based on the human text shown alongside it.
-            </p>
-          </div>
-        )}
 
         {isLoading ? (
           <div className="text-center py-8">
@@ -115,21 +101,33 @@ const GameScreen: React.FC<GameScreenProps> = ({
             <p className="text-gray-600">Loading next round...</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <TextOption
-              text={aiOnLeft ? aiText.content : humanText.content}
-              isAI={aiOnLeft}
-              position="left"
-              onSelect={() => handleSelection('left')}
-              disabled={showFeedback}
-            />
-            <TextOption
-              text={aiOnLeft ? humanText.content : aiText.content}
-              isAI={!aiOnLeft}
-              position="right"
-              onSelect={() => handleSelection('right')}
-              disabled={showFeedback}
-            />
+          <div className="relative">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <TextOption
+                text={aiOnLeft ? aiText.content : humanText.content}
+                isAI={aiOnLeft}
+                position="left"
+                onSelect={() => handleSelection('left')}
+                disabled={showFeedback}
+              />
+              <TextOption
+                text={aiOnLeft ? humanText.content : aiText.content}
+                isAI={!aiOnLeft}
+                position="right"
+                onSelect={() => handleSelection('right')}
+                disabled={showFeedback}
+              />
+            </div>
+            
+            {/* Feedback message overlay */}
+            {showFeedbackMessage && (
+              <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+                <FeedbackMessage
+                  isCorrect={isCorrect}
+                  message={feedbackMessage}
+                />
+              </div>
+            )}
           </div>
         )}
 

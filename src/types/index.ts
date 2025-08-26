@@ -86,6 +86,10 @@ export interface GameState {
   // Old game detection
   hasOldGame: boolean;
   oldGameDate?: Date;
+  // Track which game set the user is actually playing (may differ from dailyGameData.gameSet.id)
+  currentlyPlayingGameSetId?: string;
+  // Store the game data for the game currently being played (may be old game data)
+  currentlyPlayingGameData?: DailyGameData;
 }
 
 // User selection tracking

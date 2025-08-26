@@ -23,7 +23,7 @@ const Container: React.FC<ContainerProps> = ({
   
   // Combine all classes
   const containerClasses = `
-    container mx-auto px-4 py-8
+    container mx-auto px-4 py-0
     ${maxWidthClasses[maxWidth]}
     ${className}
   `;

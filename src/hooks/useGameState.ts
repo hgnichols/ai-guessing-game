@@ -20,6 +20,8 @@ const initialState: GameState = {
   requiredCorrectAnswers: 8, // Default value, will be updated from config
   hasOldGame: false,
   oldGameDate: undefined,
+  currentlyPlayingGameSetId: undefined, // Track which game set the user is actually playing
+  currentlyPlayingGameData: undefined, // Store the game data for the game currently being played
 };
 
 
@@ -52,7 +54,7 @@ const saveGameProgress = (state: GameState): void => {
     userSelections: state.userSelections,
     currentAIText: state.currentAIText,
     currentHumanText: state.currentHumanText,
-    dailyGameSetId: state.dailyGameData?.gameSet.id,
+    dailyGameSetId: state.currentlyPlayingGameSetId || state.dailyGameData?.gameSet.id,
     gameDate: state.gameDate?.toISOString(),
   };
 
@@ -98,7 +100,7 @@ export const useGameState = () => {
   useEffect(() => {
     const sessionId = generateSessionId();
     setState(prev => ({ ...prev, sessionId }));
-    checkTodayGameStatus(sessionId);
+    checkTodayGameStatus(sessionId, true); // Mark as initial load
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Restore game progress after daily game data is loaded
@@ -136,6 +138,8 @@ export const useGameState = () => {
             userSelections: savedProgress.userSelections || [],
             currentAIText: savedProgress.currentAIText,
             currentHumanText: savedProgress.currentHumanText,
+            currentlyPlayingGameSetId: savedProgress.dailyGameSetId, // Track which game set we're playing
+            currentlyPlayingGameData: state.dailyGameData, // Use current game data since it's the same game
           }));
         } else if (savedGameSetId !== currentGameSetId || savedGameDate !== currentGameDate) {
           // Different game set or date - show old game banner but allow continuing the old game
@@ -147,6 +151,7 @@ export const useGameState = () => {
           });
           
           // Still restore the old game progress so user can continue if they want
+          // For old games, we need to fetch the old game data, but for now we'll work with what we have
           setState(prev => ({
             ...prev,
             currentRound: savedProgress.currentRound,
@@ -159,6 +164,8 @@ export const useGameState = () => {
             currentHumanText: savedProgress.currentHumanText,
             hasOldGame: true,
             oldGameDate: savedGameDate ? new Date(savedGameDate) : undefined,
+            currentlyPlayingGameSetId: savedProgress.dailyGameSetId, // Track which game set we're playing
+            currentlyPlayingGameData: undefined, // We don't have the old game data, will need to handle this
           }));
         }
       }
@@ -182,7 +189,7 @@ export const useGameState = () => {
     }
   }, []);
 
-  const checkTodayGameStatus = useCallback(async (sessionId: string) => {
+  const checkTodayGameStatus = useCallback(async (sessionId: string, isInitialLoad: boolean = false) => {
     try {
       setIsLoading(true);
       const response = await discordFetch(API_ENDPOINTS.DAILY_GAME_TODAY, {
@@ -216,15 +223,16 @@ export const useGameState = () => {
           const updatedTotalRounds = dailyGameData.textPairs.length;
           const updatedRequiredCorrectAnswers = dailyGameData.gameSet.challengeTargetScore;
           
-          // Check if this is a different game set than what the user completed
+          // Check if this is a different game set than what the user was playing
           const currentGameSetId = dailyGameData.gameSet.id;
-          const wasOnDifferentGameSet = prev.dailyGameData && prev.dailyGameData.gameSet.id !== currentGameSetId;
+          const wasPlayingDifferentGameSet = prev.currentlyPlayingGameSetId && prev.currentlyPlayingGameSetId !== currentGameSetId;
           
-          // If user finished a game but there's a new game set available, reset to allow new game
-          const shouldResetForNewGame = prev.gameFinished && prev.hasPlayedToday && wasOnDifferentGameSet && !hasPlayedToday;
+          // If user finished a game on a different game set and the current game hasn't been played, reset to allow new game
+          // Only do this on initial page load, not after completing a game
+          const shouldResetForNewGame = isInitialLoad && prev.gameFinished && wasPlayingDifferentGameSet && !hasPlayedToday;
           
           if (shouldResetForNewGame) {
-            console.log('New game set detected after completion, resetting to allow new game');
+            console.log('User completed old game, new game set available, resetting to allow new game');
             return {
               ...initialState,
               sessionId: prev.sessionId,
@@ -233,6 +241,17 @@ export const useGameState = () => {
               hasPlayedToday: false, // Reset to allow new game
               requiredCorrectAnswers: updatedRequiredCorrectAnswers,
               totalRounds: updatedTotalRounds,
+            };
+          }
+          
+          // If a game is currently in progress, don't update the dailyGameData as it might break the game
+          if (prev.gameStarted && !prev.gameFinished) {
+            console.log('Game in progress, not updating daily game data to prevent disruption');
+            return {
+              ...prev,
+              // Only update hasPlayedToday and gameFinished status, keep everything else the same
+              hasPlayedToday,
+              gameFinished: hasPlayedToday,
             };
           }
           
@@ -261,6 +280,27 @@ export const useGameState = () => {
       setIsLoading(false);
     }
   }, []);
+
+  // Fetch specific game set data by ID
+  const fetchGameSetData = useCallback(async (gameSetId: string): Promise<DailyGameData | null> => {
+    if (!state.sessionId) return null;
+    
+    try {
+      const response = await discordFetch(`${API_ENDPOINTS.DAILY_GAME_TODAY}?gameSetId=${gameSetId}`, {
+        headers: {
+          'x-session-id': state.sessionId
+        }
+      });
+      
+      if (response.ok) {
+        return await response.json();
+      }
+    } catch (error) {
+      console.error('Error fetching specific game set data:', error);
+    }
+    
+    return null;
+  }, [state.sessionId]);
 
   // Fetch game configuration from the server (kept for contentPairCount only)
   const fetchGameConfig = useCallback(async (): Promise<GameConfig | null> => {
@@ -366,6 +406,8 @@ export const useGameState = () => {
         userSelections: [],
         currentAIText: firstPair.aiText,
         currentHumanText: firstPair.humanText,
+        currentlyPlayingGameSetId: state.dailyGameData!.gameSet.id, // Track which game set we're playing
+        currentlyPlayingGameData: state.dailyGameData, // Store the game data we're playing
       }));
     } catch (error) {
       console.error('Error starting daily game:', error);
@@ -431,43 +473,76 @@ export const useGameState = () => {
       setState(prev => ({ ...prev, hasPlayedToday: true }));
     }
 
-    // If this is the last round and we're playing daily game, save results
-    if (isGameFinished && state.dailyGameData && state.sessionId) {
-      try {
-        const accuracy = Math.round((newScore / newSelections.length) * 100);
-        
-        await discordFetch(API_ENDPOINTS.DAILY_GAME_RESULTS, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-session-id': state.sessionId
-          },
-          body: JSON.stringify({
-            dailyGameSetId: state.dailyGameData.gameSet.id,
-            score: newScore,
-            totalRounds: newSelections.length,
-            accuracy,
-            selections: newSelections
-          })
-        });
+    // If game is finished, save results and return early
+    if (isGameFinished) {
+      // If this is a daily game, save results
+      if (state.dailyGameData && state.sessionId) {
+        try {
+          const accuracy = Math.round((newScore / newSelections.length) * 100);
+          
+          await discordFetch(API_ENDPOINTS.DAILY_GAME_RESULTS, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-session-id': state.sessionId
+            },
+            body: JSON.stringify({
+              dailyGameSetId: state.currentlyPlayingGameSetId || state.dailyGameData.gameSet.id,
+              score: newScore,
+              totalRounds: newSelections.length,
+              accuracy,
+              selections: newSelections
+            })
+          });
 
-        // Clear saved progress when game is completed and clear old game state
-        clearGameProgress(true);
-        setState(prev => ({
-          ...prev,
-          hasPlayedToday: true,
-          hasOldGame: false,
-          oldGameDate: undefined,
-        }));
-      } catch (error) {
-        console.error('Error saving game result:', error);
+          // Clear saved progress when game is completed
+          clearGameProgress(true);
+          setState(prev => ({
+            ...prev,
+            hasPlayedToday: true,
+          }));
+          
+          // After completing the game, check if there's a newer game available
+          // This will re-trigger the old game detection logic if needed
+          // Don't pass isInitialLoad=true so it won't auto-reset to new game
+          // TEMPORARILY DISABLED: This might be causing interference with game completion
+          // setTimeout(() => {
+          //   checkTodayGameStatus(state.sessionId!, false);
+          // }, 1000);
+        } catch (error) {
+          console.error('Error saving game result:', error);
+        }
       }
-      return;
+      return; // Always return early when game is finished
     }
 
     // If not finished, get next pair
-    if (!isGameFinished && state.dailyGameData) {
-      const nextPair = state.dailyGameData.textPairs[state.currentRound]; // currentRound is 0-indexed for next pair
+    // If we're playing an old game and don't have the game data, fetch it
+    if (state.hasOldGame && state.currentlyPlayingGameSetId && !state.currentlyPlayingGameData) {
+      // Fetch the specific game set data for the old game
+      const oldGameData = await fetchGameSetData(state.currentlyPlayingGameSetId);
+      if (oldGameData) {
+        setState(prev => ({ ...prev, currentlyPlayingGameData: oldGameData }));
+        const nextPair = oldGameData.textPairs[state.currentRound];
+        if (nextPair && nextPair.aiText && nextPair.humanText) {
+          setState(prev => ({
+            ...prev,
+            currentRound: prev.currentRound + 1,
+            currentAIText: nextPair.aiText,
+            currentHumanText: nextPair.humanText,
+          }));
+        } else {
+          console.log('No next pair available in old game data, finishing game');
+          setState(prev => ({ ...prev, gameFinished: true }));
+        }
+        return;
+      }
+    }
+
+    // Use the game data for the game we're actually playing, not necessarily the latest daily game data
+    const gameDataToUse = state.currentlyPlayingGameData || state.dailyGameData;
+    if (gameDataToUse) {
+      const nextPair = gameDataToUse.textPairs[state.currentRound]; // currentRound is 0-indexed for next pair
       
       if (nextPair && nextPair.aiText && nextPair.humanText) {
         setState(prev => ({
@@ -478,11 +553,19 @@ export const useGameState = () => {
         }));
       } else {
         // Defensive fallback if nextPair is missing or incomplete
+        console.log('No next pair available, finishing game');
         setState(prev => ({
           ...prev,
           gameFinished: true,
         }));
       }
+    } else {
+      // If we don't have game data, finish the game
+      console.log('No game data available for next pair, finishing game');
+      setState(prev => ({
+        ...prev,
+        gameFinished: true,
+      }));
     }
   }, [state.currentRound, state.totalRounds, state.currentAIText, state.currentHumanText,
       state.score, state.userSelections, state.dailyGameData, state.sessionId, state.requiredCorrectAnswers,
@@ -554,11 +637,16 @@ export const useGameState = () => {
   }, [state.sessionId, checkTodayGameStatus]);
 
 
-  const clearOldGameAndStartFresh = useCallback(() => {
+  const clearOldGameAndStartFresh = useCallback(async () => {
+    if (!state.sessionId) return;
+    
+    // First, check for the latest game data
+    await checkTodayGameStatus(state.sessionId);
+    
     // Clear the old saved progress
     clearGameProgress(true);
     
-    // Reset to initial state but keep the daily game data and session
+    // Reset to initial state but keep the updated daily game data and session
     setState(prev => ({
       ...initialState,
       sessionId: prev.sessionId,
@@ -570,7 +658,7 @@ export const useGameState = () => {
       hasOldGame: false,
       oldGameDate: undefined,
     }));
-  }, []);
+  }, [state.sessionId, checkTodayGameStatus]);
 
   return {
     state,
