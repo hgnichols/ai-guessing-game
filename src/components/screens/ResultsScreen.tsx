@@ -222,38 +222,6 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
             </div>
           )}
           
-          {/* Learning Section */}
-          <div className="border-t border-dark-700 pt-8 mt-8">
-            <div className="flex items-center mb-6">
-              <div className="w-8 h-8 bg-gradient-to-br from-secondary-500 to-secondary-700 rounded-lg flex items-center justify-center shadow-[0_0_10px_rgba(251,191,36,0.5)] mr-4">
-                <span className="text-white font-mono font-bold text-sm">AI</span>
-              </div>
-              <h2 className="text-2xl font-display font-bold text-secondary-400 tracking-wider uppercase">
-                Intelligence Analysis
-              </h2>
-            </div>
-            
-            <p className="text-dark-200 font-mono mb-6 text-sm">
-              AI-generated text patterns detected in neural network analysis:
-            </p>
-            
-            <div className="grid gap-4">
-              {[
-                'More formal and precise language structures',
-                'Consistent tone throughout entire text sample',
-                'Complex sentence architectures and patterns',
-                'Specific numerical data and detailed metrics',
-                'Overly explanatory communication protocols'
-              ].map((item, index) => (
-                <div key={index} className="flex items-start space-x-4 bg-gradient-to-r from-dark-800/50 to-dark-900/50 border border-dark-700/50 rounded-lg p-4">
-                  <div className="w-6 h-6 bg-gradient-to-br from-primary-500 to-primary-700 rounded flex items-center justify-center flex-shrink-0 shadow-neon">
-                    <span className="text-white font-mono font-bold text-xs">{String(index + 1).padStart(2, '0')}</span>
-                  </div>
-                  <p className="text-dark-200 font-body text-sm">{item}</p>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
         
         {/* Action Button */}

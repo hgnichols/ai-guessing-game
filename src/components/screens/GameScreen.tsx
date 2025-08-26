@@ -92,7 +92,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-dark-950 relative overflow-hidden">
+    <div className="min-h-screen bg-dark-950 relative">
       {/* Animated background elements */}
       <div className="absolute inset-0 bg-circuit opacity-5"></div>
       <div className="absolute top-0 right-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-primary-500/5 rounded-full blur-3xl animate-pulse-slow"></div>
@@ -100,9 +100,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
       
       <Header title="AI or Human?" showScore score={score} />
 
-      {/* Sticky Progress Display */}
-      <div className="sticky top-0 z-20 bg-dark-950/95 backdrop-blur-sm border-b border-primary-500/30 shadow-lg py-3 sm:py-4">
-        <Container className="px-4 sm:px-6">
+      <Container className="relative z-10 px-4 sm:px-6">
+        {/* Sticky Progress Display */}
+        <div className="sticky top-0 z-20 bg-dark-950/95 backdrop-blur-sm border-b border-primary-500/30 shadow-lg py-3 sm:py-4 -mx-4 sm:-mx-6 px-4 sm:px-6 mb-4 sm:mb-6">
           <div className="bg-gradient-to-br from-dark-800 to-dark-900 border border-dark-700 rounded-xl p-4 sm:p-6 shadow-lg max-w-md mx-auto">
             <div className="flex flex-col xs:flex-row items-center justify-center space-y-2 xs:space-y-0 xs:space-x-4 sm:space-x-6 text-dark-300">
               <div className="flex items-center space-x-2">
@@ -126,10 +126,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
               ></div>
             </div>
           </div>
-        </Container>
-      </div>
-
-      <Container className="relative z-10 px-4 sm:px-6">
+        </div>
         {/* Challenge Header */}
         <div className="text-center mb-6 sm:mb-8 mt-4 sm:mt-6">
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-secondary-400 tracking-wider uppercase mb-2">
