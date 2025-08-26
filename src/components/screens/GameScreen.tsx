@@ -38,6 +38,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
   useEffect(() => {
     setAiOnLeft(Math.random() < 0.5);
+    
+    // Clear any active focus states when content changes (helps with mobile highlighting issues)
+    if (document.activeElement && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   }, [aiText, humanText]);
 
   const handleSelection = async (position: 'left' | 'right') => {
@@ -149,6 +154,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
           <div className="relative">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8 mb-6 sm:mb-8">
               <TextOption
+                key={`left-${aiText.id}-${humanText.id}-${currentRound}`}
                 text={aiOnLeft ? aiText.content : humanText.content}
                 isAI={aiOnLeft}
                 position="left"
@@ -157,6 +163,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
               />
               
               <TextOption
+                key={`right-${aiText.id}-${humanText.id}-${currentRound}`}
                 text={aiOnLeft ? humanText.content : aiText.content}
                 isAI={!aiOnLeft}
                 position="right"

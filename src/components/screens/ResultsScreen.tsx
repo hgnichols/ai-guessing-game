@@ -75,7 +75,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
       <div className="absolute top-0 left-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-primary-500/10 rounded-full blur-3xl animate-pulse-slow"></div>
       <div className="absolute bottom-0 right-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-secondary-500/10 rounded-full blur-3xl animate-pulse-slow" style={{ animationDelay: '1s' }}></div>
       
-      <Header title="Mission Results" />
+      <Header title="Mission Results" showDailyAverage={hasPlayedToday} />
       
       <Container maxWidth="md" className="py-6 sm:py-12 px-4 sm:px-6 relative z-10">
         {/* Main Results Card */}
@@ -207,9 +207,6 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
             </div>
           </div>
 
-          {hasPlayedToday && (
-            <DailyAverageScore className="mb-6" />
-          )}
 
           {hasPlayedToday && (
             <div className="text-center mb-8 bg-gradient-to-r from-primary-600 to-primary-700 border border-primary-500 rounded-xl p-6 shadow-neon">

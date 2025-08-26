@@ -124,6 +124,22 @@
   }
 }
 
+/* Fix for mobile touch highlighting issues */
+@media (hover: none) and (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  
+  /* Allow text selection for readable content */
+  p, span, div[class*="text"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
 @keyframes glitch-1 {
   0%, 14%, 15%, 49%, 50%, 99%, 100% {
     transform: translate(0);
