@@ -8,6 +8,7 @@ import ResultsScreen from './components/screens/ResultsScreen';
 import TermsOfService from './components/screens/TermsOfService';
 import PrivacyPolicy from './components/screens/PrivacyPolicy';
 import OldGameBanner from './components/common/OldGameBanner';
+import Footer from './components/layout/Footer';
 
 function GameApp() {
   const {
@@ -195,11 +196,16 @@ function GameApp() {
 function App() {
   return (
     <Router>
-      <Routes>
-        <Route path="/" element={<GameApp />} />
-        <Route path="/terms-of-service" element={<TermsOfService />} />
-        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-      </Routes>
+      <div className="min-h-screen flex flex-col">
+        <div className="flex-1">
+          <Routes>
+            <Route path="/" element={<GameApp />} />
+            <Route path="/terms-of-service" element={<TermsOfService />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+          </Routes>
+        </div>
+        <Footer />
+      </div>
     </Router>
   );
 }

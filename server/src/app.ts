@@ -10,6 +10,7 @@ import { createTextRoutes } from './routes/textRoutes';
 import { createDailyGameRoutes } from './routes/dailyGameRoutes';
 import { createGameBalanceRoutes } from './routes/gameBalanceRoutes';
 import { createGameConfigRoutes } from './routes/gameConfigRoutes';
+import { createPlayerStatsRoutes } from './routes/playerStatsRoutes';
 import { AppConfig } from './types/config';
 
 export class App {
@@ -73,6 +74,7 @@ export class App {
     this.app.use('/api/daily-game', createDailyGameRoutes(this.dailyGameService, this.schedulerService));
     this.app.use('/api/game-balance', createGameBalanceRoutes());
     this.app.use('/api/game-config', createGameConfigRoutes(PrismaConnection.getInstance().getClient()));
+    this.app.use('/api/player-stats', createPlayerStatsRoutes(PrismaConnection.getInstance().getClient()));
 
     // 404 handler
     this.app.use('*', (_req, res) => {
