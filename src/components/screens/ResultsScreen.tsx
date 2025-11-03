@@ -16,6 +16,57 @@ interface ResultsScreenProps {
   requiredCorrectAnswers?: number;
 }
 
+const DAILY_CHALLENGE_CRON_HOUR = 0;
+const DAILY_CHALLENGE_CRON_MINUTE = 0;
+const DAILY_CHALLENGE_CRON_TIMEZONE = 'UTC';
+const MS_IN_DAY = 24 * 60 * 60 * 1000;
+
+const getDatePartsInTimeZone = (date: Date, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(date);
+
+  const lookup = (type: Intl.DateTimeFormatPartTypes) => {
+    const value = parts.find(part => part.type === type)?.value;
+    return value ? Number(value) : undefined;
+  };
+
+  const year = lookup('year');
+  const month = lookup('month');
+  const day = lookup('day');
+
+  if (
+    typeof year !== 'number' ||
+    typeof month !== 'number' ||
+    typeof day !== 'number'
+  ) {
+    return null;
+  }
+
+  return { year, month, day };
+};
+
+const getNextCronRunTimestamp = (referenceDate: Date) => {
+  const dateParts = getDatePartsInTimeZone(referenceDate, DAILY_CHALLENGE_CRON_TIMEZONE);
+
+  if (!dateParts) {
+    return referenceDate.getTime() + MS_IN_DAY;
+  }
+
+  const { year, month, day } = dateParts;
+
+  return Date.UTC(
+    year,
+    month - 1,
+    day + 1,
+    DAILY_CHALLENGE_CRON_HOUR,
+    DAILY_CHALLENGE_CRON_MINUTE,
+  );
+};
+
 const ResultsScreen: React.FC<ResultsScreenProps> = ({
   score,
   totalRounds,
@@ -27,20 +78,23 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   requiredCorrectAnswers = 8,
 }) => {
 
-  const gameDateTimestamp = gameDate?.getTime();
-
   const nextGameReleaseTimestamp = React.useMemo(() => {
-    const referenceDate = gameDateTimestamp ? new Date(gameDateTimestamp) : new Date();
-    const nextAvailable = new Date(referenceDate);
+    const baseDate =
+      gameDate instanceof Date && !isNaN(gameDate.getTime())
+        ? gameDate
+        : new Date();
 
-    nextAvailable.setDate(nextAvailable.getDate() + 1);
-    nextAvailable.setHours(0, 0, 0, 0);
+    const timestampFromGameDate = getNextCronRunTimestamp(baseDate);
 
-    return nextAvailable.getTime();
-  }, [gameDateTimestamp]);
+    if (timestampFromGameDate > Date.now()) {
+      return timestampFromGameDate;
+    }
+
+    return getNextCronRunTimestamp(new Date());
+  }, [gameDate]);
 
   const nextGameReleaseString = React.useMemo(() => {
-    return new Date(nextGameReleaseTimestamp).toLocaleString(undefined, {
+    const formatter = new Intl.DateTimeFormat(undefined, {
       weekday: 'long',
       month: 'long',
       day: 'numeric',
@@ -48,6 +102,8 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
       minute: '2-digit',
       timeZoneName: 'short',
     });
+
+    return formatter.format(new Date(nextGameReleaseTimestamp));
   }, [nextGameReleaseTimestamp]);
 
   // Determine if game was won
