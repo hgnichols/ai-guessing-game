@@ -26,7 +26,30 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   gameDate,
   requiredCorrectAnswers = 8,
 }) => {
-  
+
+  const gameDateTimestamp = gameDate?.getTime();
+
+  const nextGameReleaseTimestamp = React.useMemo(() => {
+    const referenceDate = gameDateTimestamp ? new Date(gameDateTimestamp) : new Date();
+    const nextAvailable = new Date(referenceDate);
+
+    nextAvailable.setDate(nextAvailable.getDate() + 1);
+    nextAvailable.setHours(0, 0, 0, 0);
+
+    return nextAvailable.getTime();
+  }, [gameDateTimestamp]);
+
+  const nextGameReleaseString = React.useMemo(() => {
+    return new Date(nextGameReleaseTimestamp).toLocaleString(undefined, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
+  }, [nextGameReleaseTimestamp]);
+
   // Determine if game was won
   const gameWon = score >= requiredCorrectAnswers;
   
@@ -217,7 +240,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-primary-200 font-mono text-sm">
-                Neural networks recharged. Return in 24 hours for new challenge.
+                Neural networks recharged. Next daily challenge unlocks at {nextGameReleaseString} (your local time).
               </p>
             </div>
           )}
@@ -247,7 +270,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-dark-300 font-mono text-sm">
-                System will generate new challenge parameters in 24:00:00
+                System will generate new challenge parameters at {nextGameReleaseString} (your local time).
               </p>
             </div>
           )}
