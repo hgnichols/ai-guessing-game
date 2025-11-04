@@ -93,6 +93,7 @@ export interface GameState {
   // Challenge completion popup
   showChallengeCompletedPopup: boolean;
   challengeCompletedAndContinuing: boolean;
+  nextGameAvailableAt?: Date;
 }
 
 // User selection tracking

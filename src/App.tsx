@@ -106,6 +106,7 @@ function GameApp() {
           hasPlayedToday={true}
           gameDate={state.gameDate}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
+          nextGameAvailableAt={state.nextGameAvailableAt}
         />
       );
     }
@@ -122,6 +123,7 @@ function GameApp() {
           hasPlayedToday={state.hasPlayedToday}
           gameDate={state.gameDate}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
+          nextGameAvailableAt={state.nextGameAvailableAt}
         />
       );
     }

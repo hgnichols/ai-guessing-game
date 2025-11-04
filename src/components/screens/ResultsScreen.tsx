@@ -14,6 +14,7 @@ interface ResultsScreenProps {
   hasPlayedToday?: boolean;
   gameDate?: Date;
   requiredCorrectAnswers?: number;
+  nextGameAvailableAt?: Date;
 }
 
 const ResultsScreen: React.FC<ResultsScreenProps> = ({
@@ -25,6 +26,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   hasPlayedToday = false,
   gameDate,
   requiredCorrectAnswers = 8,
+  nextGameAvailableAt,
 }) => {
   
   // Determine if game was won
@@ -67,6 +69,18 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
       </div>
     );
   };
+
+  const getNextGameTimeLabel = () => {
+    if (!nextGameAvailableAt) return null;
+    const formatter = new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    return formatter.format(nextGameAvailableAt).replace(/\s+/g, ' ').trim().toLowerCase();
+  };
+
+  const nextGameTimeLabel = getNextGameTimeLabel();
   
   return (
     <div className="min-h-screen bg-dark-950 relative overflow-hidden">
@@ -217,7 +231,9 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-primary-200 font-mono text-sm">
-                Neural networks recharged. Return in 24 hours for new challenge.
+                {nextGameTimeLabel
+                  ? `Neural networks recharged. Next challenge unlocks at ${nextGameTimeLabel}.`
+                  : 'Neural networks recharged. Return in 24 hours for new challenge.'}
               </p>
             </div>
           )}
@@ -247,7 +263,9 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-dark-300 font-mono text-sm">
-                System will generate new challenge parameters in 24:00:00
+                {nextGameTimeLabel
+                  ? `System will generate new challenge parameters at ${nextGameTimeLabel}.`
+                  : 'System will generate new challenge parameters in 24:00:00'}
               </p>
             </div>
           )}

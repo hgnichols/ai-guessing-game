@@ -24,6 +24,7 @@ const initialState: GameState = {
   currentlyPlayingGameData: undefined, // Store the game data for the game currently being played
   showChallengeCompletedPopup: false,
   challengeCompletedAndContinuing: false,
+  nextGameAvailableAt: undefined,
 };
 
 
@@ -220,6 +221,8 @@ export const useGameState = () => {
         }
         
         
+        const nextGameAvailableAt = computeNextGameAvailableAt(dailyGameData.gameSet?.date);
+
         setState(prev => {
           // Update with current database values
           const updatedTotalRounds = dailyGameData.textPairs.length;
@@ -243,6 +246,7 @@ export const useGameState = () => {
               hasPlayedToday: false, // Reset to allow new game
               requiredCorrectAnswers: updatedRequiredCorrectAnswers,
               totalRounds: updatedTotalRounds,
+              nextGameAvailableAt,
             };
           }
           
@@ -254,6 +258,7 @@ export const useGameState = () => {
               // Only update hasPlayedToday and gameFinished status, keep everything else the same
               hasPlayedToday,
               gameFinished: hasPlayedToday,
+              nextGameAvailableAt: nextGameAvailableAt || prev.nextGameAvailableAt,
             };
           }
           
@@ -270,6 +275,7 @@ export const useGameState = () => {
             userSelections: hasPlayedToday ? safeSelections : (prev.userSelections || []),
             // Update totalRounds with current database values
             totalRounds: updatedTotalRounds,
+            nextGameAvailableAt,
           };
         });
       }
@@ -743,4 +749,19 @@ export const useGameState = () => {
     continueChallengeAfterPopup,
     finishGameFromPopup,
   };
+};
+
+const computeNextGameAvailableAt = (gameSetDate?: string | Date | null): Date | undefined => {
+  if (!gameSetDate) {
+    return undefined;
+  }
+
+  const baseDate = new Date(gameSetDate);
+  if (isNaN(baseDate.getTime())) {
+    return undefined;
+  }
+
+  const nextGameDate = new Date(baseDate.getTime());
+  nextGameDate.setDate(nextGameDate.getDate() + 1);
+  return nextGameDate;
 };
