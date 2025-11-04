@@ -77,7 +77,6 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
         day: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        timeZoneName: 'short',
         hour12: true,
       }),
     [],
