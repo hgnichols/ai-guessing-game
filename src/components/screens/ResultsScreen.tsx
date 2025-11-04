@@ -78,6 +78,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
         hour: 'numeric',
         minute: '2-digit',
         timeZoneName: 'short',
+        hour12: true,
       }),
     [],
   );
@@ -277,7 +278,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-primary-200 font-mono text-sm">
-                Neural networks recharged. Next daily challenge unlocks at {nextGameReleaseString} (your local time).
+                Neural networks recharged. Next daily challenge unlocks at {nextGameReleaseString}.
               </p>
             </div>
           )}
@@ -307,7 +308,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-dark-300 font-mono text-sm">
-                System will generate new challenge parameters at {nextGameReleaseString} (your local time).
+                System will generate new challenge parameters at {nextGameReleaseString}.
               </p>
             </div>
           )}
