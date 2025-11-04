@@ -93,6 +93,8 @@ export interface GameState {
   // Challenge completion popup
   showChallengeCompletedPopup: boolean;
   challengeCompletedAndContinuing: boolean;
+  // Next daily challenge availability
+  nextDailyChallengeAt?: Date;
 }
 
 // User selection tracking

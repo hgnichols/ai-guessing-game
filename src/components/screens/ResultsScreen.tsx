@@ -14,58 +14,12 @@ interface ResultsScreenProps {
   hasPlayedToday?: boolean;
   gameDate?: Date;
   requiredCorrectAnswers?: number;
+  nextDailyChallengeAt?: Date;
 }
 
 const DAILY_CHALLENGE_CRON_HOUR = 0;
 const DAILY_CHALLENGE_CRON_MINUTE = 0;
-const DAILY_CHALLENGE_CRON_TIMEZONE = 'UTC';
 const MS_IN_DAY = 24 * 60 * 60 * 1000;
-
-const getDatePartsInTimeZone = (date: Date, timeZone: string) => {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(date);
-
-  const lookup = (type: Intl.DateTimeFormatPartTypes) => {
-    const value = parts.find(part => part.type === type)?.value;
-    return value ? Number(value) : undefined;
-  };
-
-  const year = lookup('year');
-  const month = lookup('month');
-  const day = lookup('day');
-
-  if (
-    typeof year !== 'number' ||
-    typeof month !== 'number' ||
-    typeof day !== 'number'
-  ) {
-    return null;
-  }
-
-  return { year, month, day };
-};
-
-const getNextCronRunTimestamp = (referenceDate: Date) => {
-  const dateParts = getDatePartsInTimeZone(referenceDate, DAILY_CHALLENGE_CRON_TIMEZONE);
-
-  if (!dateParts) {
-    return referenceDate.getTime() + MS_IN_DAY;
-  }
-
-  const { year, month, day } = dateParts;
-
-  return Date.UTC(
-    year,
-    month - 1,
-    day + 1,
-    DAILY_CHALLENGE_CRON_HOUR,
-    DAILY_CHALLENGE_CRON_MINUTE,
-  );
-};
 
 const ResultsScreen: React.FC<ResultsScreenProps> = ({
   score,
@@ -76,35 +30,62 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   hasPlayedToday = false,
   gameDate,
   requiredCorrectAnswers = 8,
+  nextDailyChallengeAt,
 }) => {
 
-  const nextGameReleaseTimestamp = React.useMemo(() => {
-    const baseDate =
-      gameDate instanceof Date && !isNaN(gameDate.getTime())
-        ? gameDate
-        : new Date();
-
-    const timestampFromGameDate = getNextCronRunTimestamp(baseDate);
-
-    if (timestampFromGameDate > Date.now()) {
-      return timestampFromGameDate;
+  const normalizeDate = React.useCallback((value?: Date | string) => {
+    if (!value) {
+      return undefined;
     }
 
-    return getNextCronRunTimestamp(new Date());
-  }, [gameDate]);
+    const candidate = value instanceof Date ? value : new Date(value);
 
-  const nextGameReleaseString = React.useMemo(() => {
-    const formatter = new Intl.DateTimeFormat(undefined, {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZoneName: 'short',
-    });
+    if (Number.isNaN(candidate.getTime())) {
+      return undefined;
+    }
 
-    return formatter.format(new Date(nextGameReleaseTimestamp));
-  }, [nextGameReleaseTimestamp]);
+    return candidate;
+  }, []);
+
+  const nextGameReleaseTimestamp = React.useMemo(() => {
+    const explicitNext = normalizeDate(nextDailyChallengeAt);
+    if (explicitNext) {
+      return explicitNext.getTime();
+    }
+
+    const baseGameDate = normalizeDate(gameDate);
+    if (baseGameDate) {
+      const candidate = new Date(baseGameDate.getTime());
+      candidate.setTime(candidate.getTime() + MS_IN_DAY);
+      return candidate.getTime();
+    }
+
+    const fallback = new Date();
+    fallback.setHours(DAILY_CHALLENGE_CRON_HOUR, DAILY_CHALLENGE_CRON_MINUTE, 0, 0);
+    if (fallback.getTime() <= Date.now()) {
+      fallback.setTime(fallback.getTime() + MS_IN_DAY);
+    }
+
+    return fallback.getTime();
+  }, [gameDate, nextDailyChallengeAt, normalizeDate]);
+
+  const nextGameReleaseFormatter = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      }),
+    [],
+  );
+
+  const nextGameReleaseString = React.useMemo(
+    () => nextGameReleaseFormatter.format(new Date(nextGameReleaseTimestamp)),
+    [nextGameReleaseFormatter, nextGameReleaseTimestamp],
+  );
 
   // Determine if game was won
   const gameWon = score >= requiredCorrectAnswers;

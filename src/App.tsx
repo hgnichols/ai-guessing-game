@@ -105,6 +105,7 @@ function GameApp() {
           onPlayAgain={null} // No play again for daily games
           hasPlayedToday={true}
           gameDate={state.gameDate}
+          nextDailyChallengeAt={state.nextDailyChallengeAt}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
         />
       );
@@ -121,6 +122,7 @@ function GameApp() {
           onPlayAgain={null}
           hasPlayedToday={state.hasPlayedToday}
           gameDate={state.gameDate}
+          nextDailyChallengeAt={state.nextDailyChallengeAt}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
         />
       );

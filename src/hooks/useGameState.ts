@@ -24,6 +24,7 @@ const initialState: GameState = {
   currentlyPlayingGameData: undefined, // Store the game data for the game currently being played
   showChallengeCompletedPopup: false,
   challengeCompletedAndContinuing: false,
+  nextDailyChallengeAt: undefined,
 };
 
 
@@ -91,6 +92,22 @@ const clearGameProgress = (forceClean: boolean = false): void => {
   } catch (error) {
     console.warn('Failed to clear game progress from session storage:', error);
   }
+};
+
+const computeNextDailyChallengeAt = (value?: Date | string): Date | undefined => {
+  if (!value) {
+    return undefined;
+  }
+
+  const base = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+
+  if (Number.isNaN(base.getTime())) {
+    return undefined;
+  }
+
+  const next = new Date(base.getTime());
+  next.setTime(next.getTime() + 24 * 60 * 60 * 1000);
+  return next;
 };
 
 export const useGameState = () => {
@@ -220,11 +237,20 @@ export const useGameState = () => {
         }
         
         
+        const rawGameSetDate = new Date(dailyGameData.gameSet.date);
+        const isValidGameSetDate = !Number.isNaN(rawGameSetDate.getTime());
+        const normalizedGameDate = isValidGameSetDate
+          ? new Date(rawGameSetDate.toDateString())
+          : undefined;
+        const nextDailyChallengeAt = isValidGameSetDate
+          ? computeNextDailyChallengeAt(rawGameSetDate)
+          : undefined;
+
         setState(prev => {
           // Update with current database values
           const updatedTotalRounds = dailyGameData.textPairs.length;
           const updatedRequiredCorrectAnswers = dailyGameData.gameSet.challengeTargetScore;
-          
+
           // Check if this is a different game set than what the user was playing
           const currentGameSetId = dailyGameData.gameSet.id;
           const wasPlayingDifferentGameSet = prev.currentlyPlayingGameSetId && prev.currentlyPlayingGameSetId !== currentGameSetId;
@@ -239,10 +265,11 @@ export const useGameState = () => {
               ...initialState,
               sessionId: prev.sessionId,
               dailyGameData,
-              gameDate: new Date(new Date(dailyGameData.gameSet.date).toDateString()),
+              gameDate: normalizedGameDate,
               hasPlayedToday: false, // Reset to allow new game
               requiredCorrectAnswers: updatedRequiredCorrectAnswers,
               totalRounds: updatedTotalRounds,
+              nextDailyChallengeAt,
             };
           }
           
@@ -256,12 +283,12 @@ export const useGameState = () => {
               gameFinished: hasPlayedToday,
             };
           }
-          
+
           return {
             ...prev,
             dailyGameData,
             hasPlayedToday,
-            gameDate: new Date(new Date(dailyGameData.gameSet.date).toDateString()),
+            gameDate: normalizedGameDate,
             gameFinished: hasPlayedToday,
             requiredCorrectAnswers: updatedRequiredCorrectAnswers,
             // Only set score from userResult if the game is actually completed AND we don't have a current score
@@ -270,6 +297,7 @@ export const useGameState = () => {
             userSelections: hasPlayedToday ? safeSelections : (prev.userSelections || []),
             // Update totalRounds with current database values
             totalRounds: updatedTotalRounds,
+            nextDailyChallengeAt,
           };
         });
       }
