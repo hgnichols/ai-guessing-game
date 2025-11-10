@@ -107,6 +107,8 @@ function GameApp() {
           gameDate={state.gameDate}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
           nextGameAvailableAt={state.nextGameAvailableAt}
+          releaseScheduleLabel={state.releaseScheduleLabel}
+          releaseTimeZone={state.releaseScheduleTimeZone}
         />
       );
     }
@@ -124,6 +126,8 @@ function GameApp() {
           gameDate={state.gameDate}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
           nextGameAvailableAt={state.nextGameAvailableAt}
+          releaseScheduleLabel={state.releaseScheduleLabel}
+          releaseTimeZone={state.releaseScheduleTimeZone}
         />
       );
     }

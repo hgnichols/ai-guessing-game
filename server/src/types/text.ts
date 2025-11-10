@@ -1,3 +1,5 @@
+import { ReleaseScheduleMetadata } from '../config/scheduleConfig';
+
 export interface TextEntry {
   id?: string;
   content: string;
@@ -82,6 +84,8 @@ export interface DailyGameData {
     round: number;
   }>;
   userResult?: UserGameResult;
+  nextReleaseAt?: Date;
+  releaseSchedule?: ReleaseScheduleMetadata;
 }
 
 export interface CreateUserGameResultDto {

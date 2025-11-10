@@ -25,6 +25,8 @@ const initialState: GameState = {
   showChallengeCompletedPopup: false,
   challengeCompletedAndContinuing: false,
   nextGameAvailableAt: undefined,
+  releaseScheduleLabel: undefined,
+  releaseScheduleTimeZone: undefined,
 };
 
 
@@ -220,8 +222,13 @@ export const useGameState = () => {
           safeSelections = selections;
         }
         
+        const releaseScheduleLabel = dailyGameData.releaseSchedule?.displayLabel;
+        const releaseScheduleTimeZone = dailyGameData.releaseSchedule?.timeZone;
         
-        const nextGameAvailableAt = computeNextGameAvailableAt(dailyGameData.gameSet?.date);
+        const nextGameAvailableAt = computeNextGameAvailableAt(
+          dailyGameData.nextReleaseAt,
+          dailyGameData.gameSet?.date
+        );
 
         setState(prev => {
           // Update with current database values
@@ -247,6 +254,8 @@ export const useGameState = () => {
               requiredCorrectAnswers: updatedRequiredCorrectAnswers,
               totalRounds: updatedTotalRounds,
               nextGameAvailableAt,
+              releaseScheduleLabel: releaseScheduleLabel || prev.releaseScheduleLabel,
+              releaseScheduleTimeZone: releaseScheduleTimeZone || prev.releaseScheduleTimeZone,
             };
           }
           
@@ -259,6 +268,8 @@ export const useGameState = () => {
               hasPlayedToday,
               gameFinished: hasPlayedToday,
               nextGameAvailableAt: nextGameAvailableAt || prev.nextGameAvailableAt,
+              releaseScheduleLabel: releaseScheduleLabel || prev.releaseScheduleLabel,
+              releaseScheduleTimeZone: releaseScheduleTimeZone || prev.releaseScheduleTimeZone,
             };
           }
           
@@ -276,6 +287,8 @@ export const useGameState = () => {
             // Update totalRounds with current database values
             totalRounds: updatedTotalRounds,
             nextGameAvailableAt,
+            releaseScheduleLabel: releaseScheduleLabel || prev.releaseScheduleLabel,
+            releaseScheduleTimeZone: releaseScheduleTimeZone || prev.releaseScheduleTimeZone,
           };
         });
       }
@@ -608,6 +621,9 @@ export const useGameState = () => {
         hasPlayedToday: prev.hasPlayedToday,
         gameDate: prev.gameDate,
         requiredCorrectAnswers: prev.requiredCorrectAnswers,
+        nextGameAvailableAt: prev.nextGameAvailableAt,
+        releaseScheduleLabel: prev.releaseScheduleLabel,
+        releaseScheduleTimeZone: prev.releaseScheduleTimeZone,
       };
     });
   }, []);
@@ -676,6 +692,9 @@ export const useGameState = () => {
       totalRounds: prev.dailyGameData?.textPairs.length || 0,
       hasOldGame: false,
       oldGameDate: undefined,
+      nextGameAvailableAt: prev.nextGameAvailableAt,
+      releaseScheduleLabel: prev.releaseScheduleLabel,
+      releaseScheduleTimeZone: prev.releaseScheduleTimeZone,
     }));
   }, [state.sessionId, checkTodayGameStatus]);
 
@@ -751,17 +770,94 @@ export const useGameState = () => {
   };
 };
 
-const computeNextGameAvailableAt = (gameSetDate?: string | Date | null): Date | undefined => {
-  if (!gameSetDate) {
-    return undefined;
+const EASTERN_TIME_ZONE = 'America/New_York';
+
+const offsetRegex = /(GMT|UTC)(?:(\+|-)(\d{1,2})(?::(\d{2}))?)?/;
+
+const parseOffsetMinutes = (label: string): number => {
+  const match = label.match(offsetRegex);
+  if (!match) {
+    return 0;
   }
 
-  const baseDate = new Date(gameSetDate);
-  if (isNaN(baseDate.getTime())) {
-    return undefined;
+  const sign = match[2] === '-' ? -1 : 1;
+  const hours = match[3] ? parseInt(match[3], 10) : 0;
+  const minutes = match[4] ? parseInt(match[4], 10) : 0;
+  return sign * (hours * 60 + minutes);
+};
+
+const getTimeZoneOffsetMinutes = (date: Date, timeZone: string): number => {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZoneName: 'shortOffset',
+    });
+
+    const tzLabel =
+      formatter.formatToParts(date).find((part) => part.type === 'timeZoneName')?.value || 'GMT';
+
+    return parseOffsetMinutes(tzLabel);
+  } catch (error) {
+    console.warn('Failed to calculate timezone offset, defaulting to UTC', error);
+    return 0;
+  }
+};
+
+const getZonedDateParts = (date: Date, timeZone: string) => {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  });
+
+  const parts = formatter.formatToParts(date);
+  const getPartValue = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value || 0);
+
+  return {
+    year: getPartValue('year'),
+    month: getPartValue('month'),
+    day: getPartValue('day'),
+  };
+};
+
+const buildEasternMidnightUtc = (reference: Date): Date => {
+  const { year, month, day } = getZonedDateParts(reference, EASTERN_TIME_ZONE);
+  // Use midday to capture the offset for that calendar day (covers DST transitions)
+  const middayUtc = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  const offsetMinutes = getTimeZoneOffsetMinutes(middayUtc, EASTERN_TIME_ZONE);
+  const midnightUtcTimestamp =
+    Date.UTC(year, month - 1, day, 0, 0, 0) - offsetMinutes * 60 * 1000;
+
+  return new Date(midnightUtcTimestamp);
+};
+
+const getNextEasternMidnight = (reference: Date): Date => {
+  const candidate = buildEasternMidnightUtc(reference);
+
+  if (reference >= candidate) {
+    const nextDay = new Date(reference);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    return buildEasternMidnightUtc(nextDay);
   }
 
-  const nextGameDate = new Date(baseDate.getTime());
-  nextGameDate.setDate(nextGameDate.getDate() + 1);
-  return nextGameDate;
+  return candidate;
+};
+
+const computeNextGameAvailableAt = (
+  nextReleaseAt?: string | Date | null,
+  fallbackGameDate?: string | Date | null
+): Date | undefined => {
+  if (nextReleaseAt) {
+    const exactReleaseDate = new Date(nextReleaseAt);
+    if (!isNaN(exactReleaseDate.getTime())) {
+      return exactReleaseDate;
+    }
+  }
+
+  return getNextEasternMidnight(new Date());
 };

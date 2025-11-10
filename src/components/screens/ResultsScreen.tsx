@@ -15,6 +15,8 @@ interface ResultsScreenProps {
   gameDate?: Date;
   requiredCorrectAnswers?: number;
   nextGameAvailableAt?: Date;
+  releaseScheduleLabel?: string;
+  releaseTimeZone?: string;
 }
 
 const ResultsScreen: React.FC<ResultsScreenProps> = ({
@@ -27,6 +29,8 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   gameDate,
   requiredCorrectAnswers = 8,
   nextGameAvailableAt,
+  releaseScheduleLabel,
+  releaseTimeZone,
 }) => {
   
   // Determine if game was won
@@ -70,17 +74,66 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
     );
   };
 
-  const getNextGameTimeLabel = () => {
-    if (!nextGameAvailableAt) return null;
-    const formatter = new Intl.DateTimeFormat(undefined, {
+  const getNextGameTimeDetails = () => {
+    if (!nextGameAvailableAt) {
+      return null;
+    }
+
+    const localTimeFormatter = new Intl.DateTimeFormat(undefined, {
       hour: 'numeric',
       minute: '2-digit',
       hour12: true,
     });
-    return formatter.format(nextGameAvailableAt).replace(/\s+/g, ' ').trim().toLowerCase();
+
+    const localDateFormatter = new Intl.DateTimeFormat(undefined, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    });
+
+    let officialLabel = releaseScheduleLabel || null;
+    if (!officialLabel && releaseTimeZone) {
+      const scheduleFormatter = new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: releaseTimeZone,
+        timeZoneName: 'short',
+      });
+      officialLabel = scheduleFormatter.format(nextGameAvailableAt);
+    }
+
+    return {
+      localTime: localTimeFormatter.format(nextGameAvailableAt).replace(/\s+/g, ' ').trim(),
+      localDate: localDateFormatter.format(nextGameAvailableAt),
+      officialLabel,
+    };
   };
 
-  const nextGameTimeLabel = getNextGameTimeLabel();
+  const nextGameTimeDetails = getNextGameTimeDetails();
+  const formatNextGameMessage = (prefix: string, fallback: string) => {
+    if (!nextGameTimeDetails) {
+      return fallback;
+    }
+
+    let message = `${prefix} ${nextGameTimeDetails.localTime}`;
+    if (nextGameTimeDetails.officialLabel) {
+      message += ` / ${nextGameTimeDetails.officialLabel}`;
+    }
+    if (nextGameTimeDetails.localDate) {
+      message += ` on ${nextGameTimeDetails.localDate}`;
+    }
+    return `${message}.`;
+  };
+
+  const nextChallengeMessage = formatNextGameMessage(
+    'Neural networks recharged. Next challenge unlocks at',
+    'Neural networks recharged. Return in 24 hours for a new challenge.'
+  );
+  const systemScheduleMessage = formatNextGameMessage(
+    'System will generate new challenge parameters at',
+    'System will generate new challenge parameters in 24:00:00'
+  );
   
   return (
     <div className="min-h-screen bg-dark-950 relative overflow-hidden">
@@ -231,9 +284,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-primary-200 font-mono text-sm">
-                {nextGameTimeLabel
-                  ? `Neural networks recharged. Next challenge unlocks at ${nextGameTimeLabel}.`
-                  : 'Neural networks recharged. Return in 24 hours for new challenge.'}
+                {nextChallengeMessage}
               </p>
             </div>
           )}
@@ -263,9 +314,7 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 </span>
               </div>
               <p className="text-dark-300 font-mono text-sm">
-                {nextGameTimeLabel
-                  ? `System will generate new challenge parameters at ${nextGameTimeLabel}.`
-                  : 'System will generate new challenge parameters in 24:00:00'}
+                {systemScheduleMessage}
               </p>
             </div>
           )}

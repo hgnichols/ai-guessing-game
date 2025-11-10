@@ -2,6 +2,7 @@ import { IDailyGameSetRepository } from '../repositories/interfaces/IDailyGameSe
 import { ITextRepository } from '../repositories/interfaces/ITextRepository';
 import { DailyGameSet, DailyGameData, CreateDailyGameSetDto, UserGameResult, CreateUserGameResultDto } from '../types/text';
 import { ContentGenerationService } from './ContentGenerationService';
+import { buildNextReleasePayload } from '../config/scheduleConfig';
 
 export class DailyGameService {
   private contentGenerationService: ContentGenerationService;
@@ -52,7 +53,11 @@ export class DailyGameService {
       }
     }
 
-    return gameData;
+    const schedulePayload = buildNextReleasePayload();
+    return {
+      ...gameData,
+      ...schedulePayload,
+    };
   }
 
   // Keep the old method for backward compatibility but make it use latest data

@@ -27,6 +27,12 @@ export interface DailyGameSet {
   challengeTargetScore: number;
 }
 
+export interface ReleaseSchedule {
+  cronExpression: string;
+  timeZone: string;
+  displayLabel: string;
+}
+
 export interface DailyGameData {
   gameSet: DailyGameSet;
   textPairs: Array<{
@@ -35,6 +41,8 @@ export interface DailyGameData {
     round: number;
   }>;
   userResult?: UserGameResult;
+  nextReleaseAt?: Date | string;
+  releaseSchedule?: ReleaseSchedule;
 }
 
 export interface UserGameResult {
@@ -94,6 +102,8 @@ export interface GameState {
   showChallengeCompletedPopup: boolean;
   challengeCompletedAndContinuing: boolean;
   nextGameAvailableAt?: Date;
+  releaseScheduleLabel?: string;
+  releaseScheduleTimeZone?: string;
 }
 
 // User selection tracking

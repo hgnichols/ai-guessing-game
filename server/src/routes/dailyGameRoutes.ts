@@ -3,6 +3,7 @@ import { DailyGameService } from '../services/DailyGameService';
 import { SchedulerService } from '../services/SchedulerService';
 import { CreateUserGameResultDto } from '../types/text';
 import { protectAdmin, AuthenticatedRequest } from '../middleware/auth';
+import { buildNextReleasePayload } from '../config/scheduleConfig';
 
 export function createDailyGameRoutes(
   dailyGameService: DailyGameService,
@@ -21,7 +22,10 @@ export function createDailyGameRoutes(
         return;
       }
       
-      res.json(gameData);
+      res.json({
+        ...gameData,
+        ...buildNextReleasePayload(),
+      });
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
     }

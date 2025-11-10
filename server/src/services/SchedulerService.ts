@@ -2,6 +2,11 @@ import * as cron from 'node-cron';
 import { DailyGameService } from './DailyGameService';
 import { GameConfigService } from './GameConfigService';
 import { PrismaClient } from '@prisma/client';
+import {
+  DAILY_RELEASE_CRON_EXPRESSION,
+  DAILY_RELEASE_DISPLAY_LABEL,
+  DAILY_RELEASE_TIMEZONE,
+} from '../config/scheduleConfig';
 
 export class SchedulerService {
   private dailyGameService: DailyGameService;
@@ -19,15 +24,23 @@ export class SchedulerService {
       return;
     }
 
-    // Schedule daily content generation at 12:00 AM every day
-    cron.schedule('0 0 * * *', async () => {
-      console.log('Starting daily content generation job...');
-      await this.generateDailyContent();
-    });
+    // Schedule daily content generation at 12:00 AM Eastern Time every day
+    cron.schedule(
+      DAILY_RELEASE_CRON_EXPRESSION,
+      async () => {
+        console.log('Starting daily content generation job...');
+        await this.generateDailyContent();
+      },
+      {
+        timezone: DAILY_RELEASE_TIMEZONE,
+      }
+    );
 
     this.isRunning = true;
     console.log('Scheduler started successfully');
-    console.log('Daily content generation: 12:00 AM every day');
+    console.log(
+      `Daily content generation: ${DAILY_RELEASE_DISPLAY_LABEL} (${DAILY_RELEASE_TIMEZONE})`
+    );
   }
 
   stop(): void {
@@ -91,7 +104,7 @@ export class SchedulerService {
     return {
       isRunning: this.isRunning,
       nextRuns: this.isRunning ? [
-        'Daily content: 12:00 AM'
+        `Daily content: ${DAILY_RELEASE_DISPLAY_LABEL}`
       ] : []
     };
   }
