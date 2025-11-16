@@ -2,7 +2,6 @@ import React from 'react';
 import Container from '../common/Container';
 import Header from '../layout/Header';
 import Button from '../common/Button';
-import DailyAverageScore from '../common/DailyAverageScore';
 import { UserSelection } from '../../types';
 
 interface ResultsScreenProps {
@@ -36,44 +35,6 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
   // Determine if game was won
   const gameWon = score >= requiredCorrectAnswers;
   
-  // Determine performance message based on results
-  const getPerformanceMessage = () => {
-    if (gameWon) {
-      return `🎉 Congratulations! You won by reaching ${requiredCorrectAnswers} correct answers!`;
-    } else {
-      return `😔 You didn't reach the target this time. Come back tomorrow for a new challenge!`;
-    }
-  };
-
-  const getResultTitle = () => {
-    if (gameWon) return "🎉 You Won! 🏆";
-    return "😔 You Lost";
-  };
-
-  const getResultBadge = () => {
-    if (gameWon) {
-      return (
-        <div className="inline-block bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
-          🎉 Victory! You reached the target score! 🏆
-        </div>
-      );
-    }
-    
-    if (hasPlayedToday && gameDate) {
-      return (
-        <div className="inline-block bg-red-100 text-red-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
-          😔 Challenge Failed - Didn't reach target score
-        </div>
-      );
-    }
-    
-    return (
-      <div className="inline-block bg-red-100 text-red-800 px-4 py-2 rounded-full text-sm font-medium mb-2">
-        😔 Game Lost - Target not reached
-      </div>
-    );
-  };
-
   const getNextGameTimeDetails = () => {
     if (!nextGameAvailableAt) {
       return null;
@@ -325,3 +286,4 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
 };
 
 export default ResultsScreen;
+

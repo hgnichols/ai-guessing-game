@@ -15,7 +15,6 @@ function GameApp() {
     state,
     startGame,
     makeSelection,
-    resetGame,
     getAccuracy,
     isLoading,
     clearOldGameAndStartFresh,

@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { GameState, UserSelection, GameData, DailyGameData, GameConfig } from '../types';
+import { GameState, UserSelection, DailyGameData, GameConfig } from '../types';
 import { API_ENDPOINTS } from '../config/api';
 import { discordFetch } from '../utils/discordApi';
 import { generateSessionId } from '../utils/discordUtils';
@@ -366,47 +366,6 @@ export const useGameState = () => {
     }
   }, [state.dailyGameData]);
 
-  const fetchGameData = useCallback(async (): Promise<GameData | null> => {
-    // Legacy method for backward compatibility
-    try {
-      const response = await discordFetch(API_ENDPOINTS.RANDOM_TEXTS);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      
-      // Check content type before parsing JSON
-      const contentType = response.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
-        const responseText = await response.text();
-        console.error('Non-JSON response received:', {
-          contentType,
-          responsePreview: responseText.substring(0, 200)
-        });
-        throw new Error(`Expected JSON response, got ${contentType || 'unknown content type'}`);
-      }
-      
-      return await response.json();
-    } catch (error) {
-      console.error('Error fetching game data:', {
-        error: error,
-        message: error instanceof Error ? error.message : String(error),
-        endpoint: API_ENDPOINTS.RANDOM_TEXTS
-      });
-      
-      // Handle specific error types with detailed logging
-      if (error instanceof SyntaxError && error.message.includes('Unexpected token')) {
-        console.warn('🚫 Received HTML instead of JSON - Discord proxy URL mapping may not be configured');
-        console.warn('📋 This usually means the Discord proxy is returning a 404 or error page');
-      } else if (error instanceof Error && error.message.includes('Discord CSP blocks')) {
-        console.warn('🚫 Discord CSP is blocking direct API calls');
-      } else if (error instanceof Error && error.message.includes('Discord proxy returned')) {
-        console.warn('🚫 Discord proxy URL is not properly configured');
-      }
-      
-      return null;
-    }
-  }, []);
-
   const startDailyGame = useCallback(async () => {
     if (!state.sessionId || !state.dailyGameData || state.hasPlayedToday) {
       return;
@@ -601,7 +560,9 @@ export const useGameState = () => {
     }
   }, [state.currentRound, state.totalRounds, state.currentAIText, state.currentHumanText,
       state.score, state.userSelections, state.dailyGameData, state.sessionId, state.requiredCorrectAnswers,
-      fetchGameData]);
+      state.gameStarted, state.showChallengeCompletedPopup, state.challengeCompletedAndContinuing,
+      state.hasOldGame, state.currentlyPlayingGameSetId, state.currentlyPlayingGameData,
+      fetchGameSetData]);
 
   const resetGame = useCallback(() => {
     // Only allow reset for non-daily games
@@ -861,3 +822,4 @@ const computeNextGameAvailableAt = (
 
   return getNextEasternMidnight(new Date());
 };
+

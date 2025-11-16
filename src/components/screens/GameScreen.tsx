@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Container from '../common/Container';
 import Header from '../layout/Header';
-import ScoreDisplay from '../game/ScoreDisplay';
 import TextOption from '../game/TextOption';
 import FeedbackMessage from '../game/FeedbackMessage';
 import ChallengeCompletedPopup from '../game/ChallengeCompletedPopup';
@@ -39,9 +38,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const [isCorrect, setIsCorrect] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [aiOnLeft, setAiOnLeft] = useState(false);
-
-  // Check if we have proper pairing (AI text based on human text)
-  const hasProperPairing = aiText?.basedOnTextId === humanText?.id;
 
   useEffect(() => {
     setAiOnLeft(Math.random() < 0.5);

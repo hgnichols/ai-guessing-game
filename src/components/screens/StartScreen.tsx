@@ -2,7 +2,6 @@ import React from 'react';
 import Container from '../common/Container';
 import Button from '../common/Button';
 import Header from '../layout/Header';
-import DailyAverageScore from '../common/DailyAverageScore';
 
 interface StartScreenProps {
   onStart: () => void;
