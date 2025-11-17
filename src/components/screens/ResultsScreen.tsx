@@ -77,10 +77,8 @@ const ResultsScreen: React.FC<ResultsScreenProps> = ({
       return fallback;
     }
 
-    let message = `${prefix} ${nextGameTimeDetails.localTime}`;
-    if (nextGameTimeDetails.officialLabel) {
-      message += ` / ${nextGameTimeDetails.officialLabel}`;
-    }
+    const primaryTime = nextGameTimeDetails.officialLabel || nextGameTimeDetails.localTime;
+    let message = `${prefix} ${primaryTime}`;
     if (nextGameTimeDetails.localDate) {
       message += ` on ${nextGameTimeDetails.localDate}`;
     }
