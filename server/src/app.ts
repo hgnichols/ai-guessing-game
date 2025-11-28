@@ -5,6 +5,7 @@ import { PrismaTextRepository } from './repositories/PrismaTextRepository';
 import { PrismaDailyGameSetRepository } from './repositories/PrismaDailyGameSetRepository';
 import { TextService } from './services/TextService';
 import { DailyGameService } from './services/DailyGameService';
+import { DailyPictureGameService } from './services/DailyPictureGameService';
 import { SchedulerService } from './services/SchedulerService';
 import { createTextRoutes } from './routes/textRoutes';
 import { createDailyGameRoutes } from './routes/dailyGameRoutes';
@@ -17,6 +18,7 @@ export class App {
   private app: express.Application;
   private textService!: TextService;
   private dailyGameService!: DailyGameService;
+  private dailyPictureGameService!: DailyPictureGameService;
   private schedulerService!: SchedulerService;
 
   constructor(private config: AppConfig) {
@@ -48,14 +50,15 @@ export class App {
   private initializeServices(): void {
     const prismaConnection = PrismaConnection.getInstance();
     const prismaClient = prismaConnection.getClient();
-    
+
     // Initialize repositories
     const textRepository = new PrismaTextRepository(prismaClient);
     const dailyGameSetRepository = new PrismaDailyGameSetRepository(prismaClient);
-    
+
     // Initialize services
     this.textService = new TextService(textRepository);
     this.dailyGameService = new DailyGameService(dailyGameSetRepository, textRepository);
+    this.dailyPictureGameService = new DailyPictureGameService(prismaClient);
     this.schedulerService = new SchedulerService(this.dailyGameService, prismaClient);
   }
 
@@ -71,7 +74,7 @@ export class App {
 
     // API routes
     this.app.use('/api/text', createTextRoutes(this.textService));
-    this.app.use('/api/daily-game', createDailyGameRoutes(this.dailyGameService, this.schedulerService));
+    this.app.use('/api/daily-game', createDailyGameRoutes(this.dailyGameService, this.dailyPictureGameService, this.schedulerService));
     this.app.use('/api/game-balance', createGameBalanceRoutes());
     this.app.use('/api/game-config', createGameConfigRoutes(PrismaConnection.getInstance().getClient()));
     this.app.use('/api/player-stats', createPlayerStatsRoutes(PrismaConnection.getInstance().getClient()));
@@ -86,7 +89,7 @@ export class App {
     // Global error handler
     this.app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
       console.error('Unhandled error:', error);
-      
+
       res.status(500).json({
         error: this.config.nodeEnv === 'production'
           ? 'Internal server error'
@@ -122,7 +125,7 @@ export class App {
     try {
       // Stop scheduler
       this.schedulerService.stop();
-      
+
       // Disconnect from database
       const prismaConnection = PrismaConnection.getInstance();
       await prismaConnection.disconnect();

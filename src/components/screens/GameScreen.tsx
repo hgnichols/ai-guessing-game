@@ -4,6 +4,7 @@ import Header from '../layout/Header';
 import TextOption from '../game/TextOption';
 import FeedbackMessage from '../game/FeedbackMessage';
 import ChallengeCompletedPopup from '../game/ChallengeCompletedPopup';
+import DailyAverageScore from '../common/DailyAverageScore';
 import { TextEntry } from '../../types';
 
 interface GameScreenProps {
@@ -41,7 +42,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
   useEffect(() => {
     setAiOnLeft(Math.random() < 0.5);
-    
+
     // Clear any active focus states when content changes (helps with mobile highlighting issues)
     if (document.activeElement && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -54,7 +55,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     const selectedText = position === 'left'
       ? (aiOnLeft ? aiText.content : humanText.content)
       : (aiOnLeft ? humanText.content : aiText.content);
-    
+
     const selectedAI = (position === 'left' && aiOnLeft) || (position === 'right' && !aiOnLeft);
 
     setIsCorrect(selectedAI);
@@ -77,7 +78,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
         {/* Animated background */}
         <div className="absolute inset-0 bg-circuit opacity-5"></div>
         <div className="absolute top-1/4 left-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-primary-500/10 rounded-full blur-3xl animate-pulse-slow"></div>
-        
+
         <div className="text-center relative z-10">
           <div className="relative mb-4 sm:mb-6">
             <div className="w-12 h-12 sm:w-16 sm:h-16 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
@@ -100,7 +101,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       <div className="absolute inset-0 bg-circuit opacity-5"></div>
       <div className="absolute top-0 right-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-primary-500/5 rounded-full blur-3xl animate-pulse-slow"></div>
       <div className="absolute bottom-0 left-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-secondary-500/5 rounded-full blur-3xl animate-pulse-slow" style={{ animationDelay: '1s' }}></div>
-      
+
       <Header title="AI or Human?" showScore score={score} />
 
       <Container className="relative z-10 px-4 sm:px-6">
@@ -119,8 +120,10 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   Need {Math.max(0, requiredCorrectAnswers - score)} more to win
                 </span>
               </div>
+              <div className="hidden xs:block w-px h-4 bg-dark-600"></div>
+              <DailyAverageScore mode="text" className="scale-75 origin-left xs:origin-center" />
             </div>
-            
+
             {/* Progress bar */}
             <div className="mt-3 sm:mt-4 bg-dark-700 rounded-full h-2 overflow-hidden">
               <div
@@ -163,7 +166,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   disabled={showFeedback}
                 />
               </div>
-              
+
               <div className="flex-1">
                 <TextOption
                   key={`right-${aiText.id}-${humanText.id}-${currentRound}`}
@@ -175,7 +178,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 />
               </div>
             </div>
-            
+
             {/* Feedback message overlay */}
             {showFeedbackMessage && (
               <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">

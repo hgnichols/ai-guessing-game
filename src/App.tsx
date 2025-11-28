@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useGameState } from './hooks/useGameState';
 import { useDiscordIntegration } from './hooks/useDiscordIntegration';
 import StartScreen from './components/screens/StartScreen';
 import GameScreen from './components/screens/GameScreen';
+import PictureGameScreen from './components/screens/PictureGameScreen';
 import ResultsScreen from './components/screens/ResultsScreen';
 import TermsOfService from './components/screens/TermsOfService';
 import PrivacyPolicy from './components/screens/PrivacyPolicy';
@@ -14,13 +15,18 @@ function GameApp() {
   const {
     state,
     startGame,
+    startPictureGame,
     makeSelection,
+    makePictureSelection,
     getAccuracy,
     isLoading,
     clearOldGameAndStartFresh,
     continueChallengeAfterPopup,
     finishGameFromPopup,
+    resetToMenu,
   } = useGameState();
+
+  const [selectedMode, setSelectedMode] = useState<'text' | 'picture' | null>(null);
 
   // Discord integration (only active when running in Discord)
   const discord = useDiscordIntegration();
@@ -33,7 +39,7 @@ function GameApp() {
       if (state.gameStarted && !state.gameFinished) {
         // Game in progress
         await discord.updateActivity({
-          details: `Playing AI vs Human Game`,
+          details: `Playing ${selectedMode === 'picture' ? 'Picture' : 'Text'} Guessing Game`,
           state: `Round ${state.currentRound}/${state.totalRounds} • Score: ${state.score}`,
           largeImageKey: 'game-logo',
           largeImageText: 'AI Guessing Game',
@@ -44,7 +50,7 @@ function GameApp() {
         // Game completed
         const accuracy = getAccuracy();
         await discord.updateActivity({
-          details: `Completed AI vs Human Game`,
+          details: `Completed ${selectedMode === 'picture' ? 'Picture' : 'Text'} Guessing Game`,
           state: `Score: ${state.score}/${state.totalRounds} (${accuracy}% accuracy)`,
           largeImageKey: 'game-logo',
           largeImageText: 'AI Guessing Game',
@@ -65,43 +71,78 @@ function GameApp() {
     };
 
     updateActivity().catch((error) => {
-      // Properly serialize the error for Discord's logging system
-      const errorDetails = {
-        name: error instanceof Error ? error.name : 'Unknown',
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-        gameState: {
-          gameStarted: state.gameStarted,
-          gameFinished: state.gameFinished,
-          currentRound: state.currentRound,
-          totalRounds: state.totalRounds,
-          score: state.score
-        },
-        discordState: {
-          isDiscordEnvironment: discord.isDiscordEnvironment,
-          isDiscordReady: discord.isDiscordReady,
-          hasUser: !!discord.discordUser,
-          userDisplayName: discord.userDisplayName,
-          sessionId: discord.sessionId
-        }
-      };
-      
-      console.error('Failed to update Discord activity in App:', errorDetails);
-      console.error('Raw error object:', error);
+      console.error('Failed to update Discord activity in App:', error);
     });
-  }, [state.gameStarted, state.gameFinished, state.currentRound, state.totalRounds, state.score, discord, getAccuracy]);
+  }, [state.gameStarted, state.gameFinished, state.currentRound, state.totalRounds, state.score, discord, getAccuracy, selectedMode]);
+
+  const handleStartGame = (mode: 'text' | 'picture') => {
+    setSelectedMode(mode);
+    
+    // Check if already played
+    if (mode === 'text' && state.hasPlayedTextToday) {
+      return; // renderScreen will handle showing results
+    }
+    
+    if (mode === 'picture' && state.hasPlayedPictureToday) {
+      return; // renderScreen will handle showing results
+    }
+
+    if (mode === 'text') {
+      startGame();
+    } else {
+      startPictureGame();
+    }
+  };
+
+  const handleBackToMenu = () => {
+    setSelectedMode(null);
+    resetToMenu();
+  };
 
   // Render the appropriate screen based on game state
   const renderScreen = () => {
-    // If user has already played today, show results screen
-    if (state.hasPlayedToday && state.gameFinished) {
+    // If no mode selected, show Main Menu (StartScreen with mode selection)
+    if (!selectedMode) {
+      return (
+        <StartScreen
+          onStartText={() => handleStartGame('text')}
+          onStartPicture={() => handleStartGame('picture')}
+          isLoading={isLoading}
+          gameDate={state.gameDate}
+          textGameStatus={{
+            played: state.hasPlayedTextToday,
+            score: state.textScore,
+            total: state.textTotalRounds
+          }}
+          pictureGameStatus={{
+            played: state.hasPlayedPictureToday,
+            score: state.pictureScore,
+            total: state.pictureTotalRounds
+          }}
+        />
+      );
+    }
+
+    // If user has already played this mode today, show results screen
+    // This handles both the "just finished" case and the "reloaded page" case
+    const hasPlayedCurrentMode = selectedMode === 'text' ? state.hasPlayedTextToday : state.hasPlayedPictureToday;
+
+    if (hasPlayedCurrentMode) {
+      // Determine score and total rounds based on mode
+      const score = selectedMode === 'text' ? state.textScore : state.pictureScore;
+      const totalRounds = selectedMode === 'text' ? state.textTotalRounds : state.pictureTotalRounds;
+      
+      // Calculate accuracy safely
+      const accuracy = totalRounds > 0 ? Math.round((score / totalRounds) * 100) : 0;
+
       return (
         <ResultsScreen
-          score={state.score}
-          totalRounds={state.totalRounds}
-          userSelections={state.userSelections}
-          accuracy={getAccuracy()}
-          onPlayAgain={null} // No play again for daily games
+          mode={selectedMode}
+          score={score}
+          totalRounds={totalRounds}
+          userSelections={state.userSelections || []} // Might be empty on reload, but that's okay for basic results
+          accuracy={accuracy}
+          onBackToMenu={handleBackToMenu}
           hasPlayedToday={true}
           gameDate={state.gameDate}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
@@ -111,17 +152,18 @@ function GameApp() {
         />
       );
     }
-    
-    // If game is finished, show results
+
+    // If game is finished (fallback for non-daily games or edge cases)
     if (state.gameFinished) {
       return (
         <ResultsScreen
+          mode={selectedMode}
           score={state.score}
           totalRounds={state.totalRounds}
           userSelections={state.userSelections}
           accuracy={getAccuracy()}
-          onPlayAgain={null}
-          hasPlayedToday={state.hasPlayedToday}
+          onBackToMenu={handleBackToMenu}
+          hasPlayedToday={hasPlayedCurrentMode}
           gameDate={state.gameDate}
           requiredCorrectAnswers={state.requiredCorrectAnswers}
           nextGameAvailableAt={state.nextGameAvailableAt}
@@ -130,9 +172,26 @@ function GameApp() {
         />
       );
     }
-    
+
     // If game has started, show game screen
     if (state.gameStarted) {
+      if (selectedMode === 'picture') {
+        return (
+          <PictureGameScreen
+            pair={state.currentPicturePair}
+            currentRound={state.currentRound}
+            totalRounds={state.totalRounds}
+            score={state.score}
+            onMakeSelection={makePictureSelection}
+            isLoading={isLoading}
+            requiredCorrectAnswers={state.requiredCorrectAnswers}
+            showChallengeCompletedPopup={state.showChallengeCompletedPopup}
+            onContinueChallenge={continueChallengeAfterPopup}
+            onFinishGame={finishGameFromPopup}
+          />
+        );
+      }
+
       return (
         <GameScreen
           aiText={state.currentAIText}
@@ -149,28 +208,24 @@ function GameApp() {
         />
       );
     }
-    
-    // If daily game is available and user hasn't played, show start screen
-    if (state.dailyGameData && !state.hasPlayedToday) {
-      return (
-        <StartScreen
-          onStart={() => startGame()}
-          isLoading={isLoading}
-          gameDate={state.gameDate}
-          requiredCorrectAnswers={state.requiredCorrectAnswers}
-          totalRounds={state.dailyGameData?.textPairs.length}
-        />
-      );
-    }
-    
-    // Default: Show start screen
+
+    // Fallback to menu
     return (
       <StartScreen
-        onStart={() => startGame()}
+        onStartText={() => handleStartGame('text')}
+        onStartPicture={() => handleStartGame('picture')}
         isLoading={isLoading}
         gameDate={state.gameDate}
-        requiredCorrectAnswers={state.requiredCorrectAnswers}
-        totalRounds={state.dailyGameData?.textPairs.length || 0}
+        textGameStatus={{
+          played: state.hasPlayedTextToday,
+          score: state.textScore,
+          total: state.textTotalRounds
+        }}
+        pictureGameStatus={{
+          played: state.hasPlayedPictureToday,
+          score: state.pictureScore,
+          total: state.pictureTotalRounds
+        }}
       />
     );
   };
@@ -183,7 +238,7 @@ function GameApp() {
           🎮 Playing as {discord.userDisplayName} in Discord
         </div>
       )}
-      
+
       {/* Show old game banner if detected */}
       {state.hasOldGame && (
         <OldGameBanner
@@ -192,7 +247,7 @@ function GameApp() {
           isLoading={isLoading}
         />
       )}
-      
+
       {renderScreen()}
     </div>
   );

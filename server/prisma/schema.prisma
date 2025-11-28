@@ -92,3 +92,84 @@ model GameConfig {
 
   @@map("game_config")
 }
+
+// Picture Game Models
+
+model PictureEntry {
+  id        String   @id @default(cuid())
+  imageUrl  String   @db.Text
+  isAI      Boolean
+  
+  // For AI images, the search query used to generate it
+  searchQuery String? @db.Text
+  
+  // For real images, the search query used to find it
+  originalQuery String? @db.Text
+  
+  // For AI images, this references the real image it was paired with during generation
+  // This is useful for tracking which real image inspired the AI generation context
+  pairedWithId String?
+  pairedWith   PictureEntry? @relation("PicturePair", fields: [pairedWithId], references: [id])
+  aiVersions   PictureEntry[] @relation("PicturePair")
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationship to daily picture game sets
+  dailyPictureGameSets DailyPictureGameSetEntry[]
+
+  @@index([isAI])
+  @@index([createdAt])
+  @@map("picture_entries")
+}
+
+model DailyPictureGameSet {
+  id        String   @id @default(cuid())
+  date      DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Game balance configuration
+  challengeTargetScore Int @default(4)   // Correct answers required to win (default 4 out of 5)
+
+  // Relationship to picture entries (5 AI + 5 Real)
+  pictureEntries DailyPictureGameSetEntry[]
+  
+  // User game results for this daily set
+  userResults UserPictureGameResult[]
+
+  @@index([date])
+  @@map("daily_picture_game_sets")
+}
+
+model DailyPictureGameSetEntry {
+  id                    String              @id @default(cuid())
+  dailyPictureGameSet   DailyPictureGameSet @relation(fields: [dailyPictureGameSetId], references: [id], onDelete: Cascade)
+  dailyPictureGameSetId String
+  pictureEntry          PictureEntry        @relation(fields: [pictureEntryId], references: [id], onDelete: Cascade)
+  pictureEntryId        String
+  orderIndex            Int                 // 0-9 for ordering the 10 images (5 pairs)
+
+  @@unique([dailyPictureGameSetId, pictureEntryId])
+  @@unique([dailyPictureGameSetId, orderIndex])
+  @@map("daily_picture_game_set_entries")
+}
+
+model UserPictureGameResult {
+  id                    String              @id @default(cuid())
+  sessionId             String              // Browser session identifier
+  dailyPictureGameSet   DailyPictureGameSet @relation(fields: [dailyPictureGameSetId], references: [id], onDelete: Cascade)
+  dailyPictureGameSetId String
+  score                 Int
+  totalRounds           Int
+  accuracy              Float
+  selections            Json                // Store user selections as JSON
+  completedAt           DateTime            @default(now())
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@unique([sessionId, dailyPictureGameSetId])
+  @@index([sessionId])
+  @@index([dailyPictureGameSetId])
+  @@map("user_picture_game_results")
+}

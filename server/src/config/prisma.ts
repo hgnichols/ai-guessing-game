@@ -25,6 +25,17 @@ export class PrismaConnection {
     }
 
     try {
+      const dbUrl = process.env.DATABASE_URL;
+      console.log('Attempting to connect to database...');
+      if (dbUrl) {
+        const protocol = dbUrl.split('://')[0];
+        const maskedUrl = dbUrl.replace(/:\/\/(.*)@/, '://***:***@');
+        console.log(`DATABASE_URL protocol: ${protocol}`);
+        console.log(`DATABASE_URL (masked): ${maskedUrl}`);
+      } else {
+        console.error('DATABASE_URL is NOT defined in environment variables');
+      }
+
       await this.prisma.$connect();
       this.isConnected = true;
       console.log('Connected to PostgreSQL via Prisma');

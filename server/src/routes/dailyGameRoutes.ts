@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { DailyGameService } from '../services/DailyGameService';
+import { DailyPictureGameService } from '../services/DailyPictureGameService';
 import { SchedulerService } from '../services/SchedulerService';
 import { CreateUserGameResultDto } from '../types/text';
 import { protectAdmin, AuthenticatedRequest } from '../middleware/auth';
@@ -7,6 +8,7 @@ import { buildNextReleasePayload } from '../config/scheduleConfig';
 
 export function createDailyGameRoutes(
   dailyGameService: DailyGameService,
+  dailyPictureGameService: DailyPictureGameService,
   schedulerService: SchedulerService
 ): Router {
   const router = Router();
@@ -16,12 +18,12 @@ export function createDailyGameRoutes(
     try {
       const sessionId = req.headers['x-session-id'] as string;
       const gameData = await dailyGameService.getTodayGameData(sessionId);
-      
+
       if (!gameData) {
         res.status(404).json({ error: 'No game available for today' });
         return;
       }
-      
+
       res.json({
         ...gameData,
         ...buildNextReleasePayload(),
@@ -37,14 +39,14 @@ export function createDailyGameRoutes(
       const { date } = req.params;
       const sessionId = req.headers['x-session-id'] as string;
       const gameDate = new Date(date);
-      
+
       if (isNaN(gameDate.getTime())) {
         res.status(400).json({ error: 'Invalid date format' });
         return;
       }
-      
+
       const gameData = await dailyGameService.getDailyGameSetRepository().getDailyGameData(gameDate);
-      
+
       if (!gameData) {
         res.status(404).json({ error: 'No game available for this date' });
         return;
@@ -57,7 +59,7 @@ export function createDailyGameRoutes(
           gameData.userResult = userResult;
         }
       }
-      
+
       res.json(gameData);
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
@@ -68,7 +70,7 @@ export function createDailyGameRoutes(
   router.post('/results', async (req: Request, res: Response): Promise<void> => {
     try {
       const sessionId = req.headers['x-session-id'] as string;
-      
+
       if (!sessionId) {
         res.status(400).json({ error: 'Session ID is required' });
         return;
@@ -80,12 +82,12 @@ export function createDailyGameRoutes(
       };
 
       const result = await dailyGameService.saveUserGameResult(data);
-      
+
       if (!result) {
         res.status(400).json({ error: 'Failed to save game result' });
         return;
       }
-      
+
       res.status(201).json(result);
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
@@ -96,19 +98,19 @@ export function createDailyGameRoutes(
   router.get('/results/today', async (req: Request, res: Response): Promise<void> => {
     try {
       const sessionId = req.headers['x-session-id'] as string;
-      
+
       if (!sessionId) {
         res.status(400).json({ error: 'Session ID is required' });
         return;
       }
 
       const result = await dailyGameService.getTodayUserResult(sessionId);
-      
+
       if (!result) {
         res.status(404).json({ error: 'No result found for today' });
         return;
       }
-      
+
       res.json(result);
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
@@ -120,26 +122,26 @@ export function createDailyGameRoutes(
     try {
       const { date } = req.params;
       const sessionId = req.headers['x-session-id'] as string;
-      
+
       if (!sessionId) {
         res.status(400).json({ error: 'Session ID is required' });
         return;
       }
 
       const gameDate = new Date(date);
-      
+
       if (isNaN(gameDate.getTime())) {
         res.status(400).json({ error: 'Invalid date format' });
         return;
       }
 
       const result = await dailyGameService.getUserGameResultByDate(sessionId, gameDate);
-      
+
       if (!result) {
         res.status(404).json({ error: 'No result found for this date' });
         return;
       }
-      
+
       res.json(result);
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
@@ -150,14 +152,14 @@ export function createDailyGameRoutes(
   router.get('/new-content', async (req: Request, res: Response): Promise<void> => {
     try {
       const sessionId = req.headers['x-session-id'] as string;
-      
+
       if (!sessionId) {
         res.status(400).json({ error: 'Session ID is required' });
         return;
       }
 
       const hasNewContent = await dailyGameService.hasNewContentForUser(sessionId);
-      
+
       res.json({ hasNewContent });
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
@@ -217,7 +219,7 @@ export function createDailyGameRoutes(
   router.get('/average-score/today', async (_req: Request, res: Response) => {
     try {
       const averageScore = await dailyGameService.getTodayAverageScore();
-      
+
       // Return 0 if no scores available instead of error
       res.json({ averageScore: averageScore ?? 0 });
     } catch (error) {
@@ -230,20 +232,82 @@ export function createDailyGameRoutes(
     try {
       const { date } = req.params;
       const gameDate = new Date(date);
-      
+
       if (isNaN(gameDate.getTime())) {
         res.status(400).json({ error: 'Invalid date format' });
         return;
       }
-      
+
       const averageScore = await dailyGameService.getDailyAverageScore(gameDate);
-      
+
       if (averageScore === null) {
         res.status(404).json({ error: 'No scores available for this date' });
         return;
       }
-      
+
       res.json({ averageScore });
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // Picture Game Endpoints
+
+  // Get today's picture game data
+  router.get('/today/picture', async (req: Request, res: Response): Promise<void> => {
+    try {
+      const sessionId = req.headers['x-session-id'] as string;
+      const gameData = await dailyPictureGameService.getLatestGameData(sessionId);
+
+      if (!gameData) {
+        res.status(404).json({ error: 'No picture game available for today' });
+        return;
+      }
+
+      res.json({
+        ...gameData,
+        ...buildNextReleasePayload(),
+      });
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // Save user picture game result
+  router.post('/results/picture', async (req: Request, res: Response): Promise<void> => {
+    try {
+      const sessionId = req.headers['x-session-id'] as string;
+
+      if (!sessionId) {
+        res.status(400).json({ error: 'Session ID is required' });
+        return;
+      }
+
+      const data = {
+        ...req.body,
+        sessionId
+      };
+
+      const result = await dailyPictureGameService.saveUserResult(data);
+
+      if (!result) {
+        res.status(400).json({ error: 'Failed to save picture game result' });
+        return;
+      }
+
+      res.status(201).json(result);
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // Get daily average score for picture game
+  router.get('/average-score/today/picture', async (_req: Request, res: Response) => {
+    try {
+      const averageScore = await dailyPictureGameService.getDailyAverageScore();
+
+      // Return 0 if no scores available instead of error
+      res.json({ averageScore: averageScore ?? 0 });
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });
     }

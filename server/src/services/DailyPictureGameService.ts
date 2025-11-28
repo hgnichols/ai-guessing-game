@@ -1,0 +1,219 @@
+import { PrismaClient } from '@prisma/client';
+import { PictureContentService } from './PictureContentService';
+
+export class DailyPictureGameService {
+    private prisma: PrismaClient;
+    private pictureContentService: PictureContentService;
+
+    constructor(prisma: PrismaClient) {
+        this.prisma = prisma;
+        this.pictureContentService = new PictureContentService(prisma);
+    }
+
+    async generateDailyPictureGameSet(date: Date, rounds: number = 5) {
+        try {
+            console.log(`🚀 Generating daily picture game set for ${date.toDateString()}...`);
+
+            // Create the game set container
+            const gameSet = await this.prisma.dailyPictureGameSet.create({
+                data: {
+                    date: date,
+                    challengeTargetScore: Math.ceil(rounds * 0.8), // Default to 80% correct to win
+                },
+            });
+
+            // Generate pairs
+            for (let i = 0; i < rounds; i++) {
+                console.log(`🖼️ Generating picture pair ${i + 1}/${rounds}...`);
+                const pair = await this.pictureContentService.generatePicturePair();
+
+                if (pair) {
+                    // Link real image
+                    await this.prisma.dailyPictureGameSetEntry.create({
+                        data: {
+                            dailyPictureGameSetId: gameSet.id,
+                            pictureEntryId: pair.realEntry.id,
+                            orderIndex: i * 2, // Even index
+                        },
+                    });
+
+                    // Link AI image
+                    await this.prisma.dailyPictureGameSetEntry.create({
+                        data: {
+                            dailyPictureGameSetId: gameSet.id,
+                            pictureEntryId: pair.aiEntry.id,
+                            orderIndex: i * 2 + 1, // Odd index
+                        },
+                    });
+                }
+            }
+
+            console.log('✅ Daily picture game set created successfully!');
+            return gameSet;
+        } catch (error) {
+            console.error('❌ Error generating daily picture game set:', error);
+            return null;
+        }
+    }
+
+    async getLatestGameData(sessionId?: string) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        let gameSet = await this.prisma.dailyPictureGameSet.findFirst({
+            where: {
+                date: {
+                    gte: today,
+                    lt: new Date(today.getTime() + 24 * 60 * 60 * 1000),
+                },
+            },
+            include: {
+                pictureEntries: {
+                    include: {
+                        pictureEntry: true,
+                    },
+                    orderBy: {
+                        orderIndex: 'asc',
+                    },
+                },
+            },
+        });
+
+        if (!gameSet) {
+            console.log('No picture game set found for today.');
+            // Do NOT automatically generate one. Generation should be handled by the scheduler.
+            return null;
+        }
+
+        // Check if the game set is empty (no entries)
+        if (gameSet && gameSet.pictureEntries.length === 0) {
+            console.warn(`⚠️ Found empty game set ${gameSet.id}, deleting and regenerating...`);
+
+            // Delete the empty set
+            await this.prisma.dailyPictureGameSet.delete({
+                where: { id: gameSet.id }
+            });
+
+            // Try to generate a new one
+            const newSet = await this.generateDailyPictureGameSet(today);
+            if (newSet) {
+                gameSet = await this.prisma.dailyPictureGameSet.findUnique({
+                    where: { id: newSet.id },
+                    include: {
+                        pictureEntries: {
+                            include: {
+                                pictureEntry: true,
+                            },
+                            orderBy: {
+                                orderIndex: 'asc',
+                            },
+                        },
+                    },
+                });
+            } else {
+                gameSet = null;
+            }
+        }
+
+        if (!gameSet) return null;
+
+        let userResult = null;
+        if (sessionId) {
+            userResult = await this.prisma.userPictureGameResult.findUnique({
+                where: {
+                    sessionId_dailyPictureGameSetId: {
+                        sessionId,
+                        dailyPictureGameSetId: gameSet.id,
+                    },
+                },
+            });
+        }
+
+        // Format for frontend
+        // We need to group entries into pairs
+        const pairs = [];
+        const entries = gameSet.pictureEntries;
+
+        for (let i = 0; i < entries.length; i += 2) {
+            if (i + 1 < entries.length) {
+                // Randomize left/right position for frontend, but keep track of which is AI
+                const entry1 = entries[i].pictureEntry;
+                const entry2 = entries[i + 1].pictureEntry;
+
+                pairs.push({
+                    id: `${entry1.id}-${entry2.id}`,
+                    images: [entry1, entry2], // Frontend will shuffle this or we can shuffle here
+                });
+            }
+        }
+
+        return {
+            gameSetId: gameSet.id,
+            date: gameSet.date,
+            targetScore: gameSet.challengeTargetScore,
+            pairs,
+            userResult,
+        };
+    }
+
+    async saveUserResult(data: {
+        sessionId: string;
+        dailyPictureGameSetId: string;
+        score: number;
+        totalRounds: number;
+        accuracy: number;
+        selections: any;
+    }) {
+        return await this.prisma.userPictureGameResult.create({
+            data,
+        });
+    }
+
+    async getDailyAverageScore(date?: Date): Promise<number | null> {
+        const targetDate = date || new Date();
+        targetDate.setHours(0, 0, 0, 0);
+
+        console.log(`📊 Calculating daily average score for picture game on ${targetDate.toISOString()}...`);
+
+        // Get the game set for the specified date
+        const gameSet = await this.prisma.dailyPictureGameSet.findFirst({
+            where: {
+                date: {
+                    gte: targetDate,
+                    lt: new Date(targetDate.getTime() + 24 * 60 * 60 * 1000),
+                },
+            },
+        });
+
+        if (!gameSet) {
+            console.log('❌ No picture game set found for date:', targetDate);
+            return null;
+        }
+
+        console.log(`✅ Found game set: ${gameSet.id}`);
+
+        // Get all user results for this game set
+        const userResults = await this.prisma.userPictureGameResult.findMany({
+            where: {
+                dailyPictureGameSetId: gameSet.id,
+            },
+            select: {
+                score: true,
+            },
+        });
+
+        console.log(`Found ${userResults.length} user results for game set ${gameSet.id}`);
+
+        if (userResults.length === 0) {
+            return 0;
+        }
+
+        // Calculate the average score
+        const totalScore = userResults.reduce((sum, result) => sum + result.score, 0);
+        const averageScore = totalScore / userResults.length;
+
+        console.log(`Total score: ${totalScore}, Average: ${averageScore}`);
+
+        return Math.round(averageScore * 100) / 100; // Round to 2 decimal places
+    }
+}

@@ -10,6 +10,21 @@ export interface TextEntry {
   updatedAt?: Date;
 }
 
+// Picture entry data structure
+export interface PictureEntry {
+  id: string;
+  imageUrl: string;
+  isAI: boolean;
+  searchQuery?: string | null;
+  originalQuery?: string | null;
+  pairedWithId?: string | null;
+}
+
+export interface PicturePair {
+  id: string;
+  images: PictureEntry[];
+}
+
 // Game data from backend (legacy)
 export interface GameData {
   aiText: TextEntry | null;
@@ -45,6 +60,14 @@ export interface DailyGameData {
   releaseSchedule?: ReleaseSchedule;
 }
 
+export interface DailyPictureGameData {
+  gameSetId: string;
+  date: Date;
+  targetScore: number;
+  pairs: PicturePair[];
+  userResult?: UserGameResult;
+}
+
 export interface UserGameResult {
   id: string;
   sessionId: string;
@@ -75,6 +98,19 @@ export interface GameBalanceConfig {
   };
 }
 
+// User selection tracking
+export interface UserSelection {
+  round: number;
+  selectedText?: string; // the text content that was selected
+  selectedImageId?: string; // the image ID that was selected
+  selectedAI: boolean; // true if user selected the AI option
+  wasCorrect: boolean;
+  aiText?: string;
+  humanText?: string;
+  aiImageId?: string;
+  realImageId?: string;
+}
+
 // Game state interface
 export interface GameState {
   currentRound: number;
@@ -83,12 +119,25 @@ export interface GameState {
   gameStarted: boolean;
   gameFinished: boolean;
   userSelections: UserSelection[];
+
+  // Text Game State
   currentAIText: TextEntry | null;
   currentHumanText: TextEntry | null;
+  hasPlayedTextToday: boolean;
+  textScore: number;
+  textTotalRounds: number;
+
+  // Picture Game State
+  currentPicturePair: PicturePair | null;
+  hasPlayedPictureToday: boolean;
+  pictureScore: number;
+  pictureTotalRounds: number;
+  dailyPictureGameData?: DailyPictureGameData;
+
   // Daily game specific fields
   dailyGameData?: DailyGameData;
   sessionId?: string;
-  hasPlayedToday: boolean;
+  hasPlayedToday: boolean; // Kept for backward compatibility
   gameDate?: Date;
   requiredCorrectAnswers: number;
   // Old game detection
@@ -104,16 +153,6 @@ export interface GameState {
   nextGameAvailableAt?: Date;
   releaseScheduleLabel?: string;
   releaseScheduleTimeZone?: string;
-}
-
-// User selection tracking
-export interface UserSelection {
-  round: number;
-  selectedText: string; // the text content that was selected
-  selectedAI: boolean; // true if user selected the AI option
-  wasCorrect: boolean;
-  aiText: string;
-  humanText: string;
 }
 
 // Props for TextOption component
