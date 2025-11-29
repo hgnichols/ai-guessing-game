@@ -59,12 +59,16 @@ export class DailyPictureGameService {
     async getLatestGameData(sessionId?: string) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
+        const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
 
-        let gameSet = await this.prisma.dailyPictureGameSet.findFirst({
+        console.log(`🖼️ Fetching latest picture game data for ${today.toISOString()} (Range: ${today.toISOString()} - ${tomorrow.toISOString()})...`);
+
+        // Use findMany to see if we can find ANY game set, to debug why findFirst might be failing or if there are duplicates
+        const gameSets = await this.prisma.dailyPictureGameSet.findMany({
             where: {
                 date: {
                     gte: today,
-                    lt: new Date(today.getTime() + 24 * 60 * 60 * 1000),
+                    lt: tomorrow,
                 },
             },
             include: {
@@ -79,11 +83,44 @@ export class DailyPictureGameService {
             },
         });
 
+        console.log(`🔍 Found ${gameSets.length} game sets for today.`);
+
+        let gameSet = gameSets.length > 0 ? gameSets[0] : null;
+
         if (!gameSet) {
-            console.log('No picture game set found for today.');
-            // Do NOT automatically generate one. Generation should be handled by the scheduler.
+            console.log('⚠️ No picture game set found for today, attempting to generate one...');
+
+            // Generate a new game set
+            const newGameSet = await this.generateDailyPictureGameSet(today);
+
+            if (newGameSet) {
+                console.log('✅ Successfully generated new picture game set:', newGameSet.id);
+                // Fetch it again with relations
+                gameSet = await this.prisma.dailyPictureGameSet.findUnique({
+                    where: { id: newGameSet.id },
+                    include: {
+                        pictureEntries: {
+                            include: {
+                                pictureEntry: true,
+                            },
+                            orderBy: {
+                                orderIndex: 'asc',
+                            },
+                        },
+                    },
+                });
+            } else {
+                console.error('❌ Failed to generate daily picture game set');
+                return null;
+            }
+        }
+
+        if (!gameSet) {
+            console.error('❌ Failed to retrieve game set after generation');
             return null;
         }
+
+        console.log(`✅ Found game set ${gameSet.id} with ${gameSet.pictureEntries.length} entries`);
 
         // Check if the game set is empty (no entries)
         if (gameSet && gameSet.pictureEntries.length === 0) {
@@ -175,8 +212,8 @@ export class DailyPictureGameService {
 
         console.log(`📊 Calculating daily average score for picture game on ${targetDate.toISOString()}...`);
 
-        // Get the game set for the specified date
-        const gameSet = await this.prisma.dailyPictureGameSet.findFirst({
+        // Get all game sets for the specified date (handling potential duplicates)
+        const gameSets = await this.prisma.dailyPictureGameSet.findMany({
             where: {
                 date: {
                     gte: targetDate,
@@ -185,24 +222,28 @@ export class DailyPictureGameService {
             },
         });
 
-        if (!gameSet) {
+        if (gameSets.length === 0) {
             console.log('❌ No picture game set found for date:', targetDate);
             return null;
         }
 
-        console.log(`✅ Found game set: ${gameSet.id}`);
+        console.log(`✅ Found ${gameSets.length} game set(s): ${gameSets.map(gs => gs.id).join(', ')}`);
 
-        // Get all user results for this game set
+        const gameSetIds = gameSets.map(gs => gs.id);
+
+        // Get all user results for these game sets
         const userResults = await this.prisma.userPictureGameResult.findMany({
             where: {
-                dailyPictureGameSetId: gameSet.id,
+                dailyPictureGameSetId: {
+                    in: gameSetIds
+                },
             },
             select: {
                 score: true,
             },
         });
 
-        console.log(`Found ${userResults.length} user results for game set ${gameSet.id}`);
+        console.log(`Found ${userResults.length} user results across ${gameSets.length} game sets`);
 
         if (userResults.length === 0) {
             return 0;
