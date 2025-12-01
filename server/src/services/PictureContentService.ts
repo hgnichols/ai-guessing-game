@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import OpenAI from 'openai';
 import axios from 'axios';
+import { v2 as cloudinary } from 'cloudinary';
 
 export class PictureContentService {
     private prisma: PrismaClient;
@@ -42,34 +43,41 @@ export class PictureContentService {
         });
         this.googleApiKey = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY || '';
         this.googleCx = process.env.GOOGLE_CUSTOM_SEARCH_ENGINE_ID || '';
+
+        // Configure Cloudinary
+        cloudinary.config({
+            cloud_name: process.env.CLOUDINARY_CLOUD_NAME || '',
+            api_key: process.env.CLOUDINARY_API_KEY || '',
+            api_secret: process.env.CLOUDINARY_API_SECRET || ''
+        });
     }
 
-    async generatePicturePair() {
+    async generatePicturePair(roundIndex: number, setIndex: number) {
         try {
             // Try to generate using APIs first
-            if (process.env.OPENAI_API_KEY && process.env.GOOGLE_CUSTOM_SEARCH_API_KEY) {
-                return await this.generateFromAPIs();
+            if (process.env.OPENAI_API_KEY && process.env.GOOGLE_CUSTOM_SEARCH_API_KEY && process.env.CLOUDINARY_CLOUD_NAME) {
+                return await this.generateFromAPIs(roundIndex, setIndex);
             } else {
-                console.log('⚠️ Missing API keys, using fallback images.');
-                return await this.generateFromFallbacks();
+                console.log('⚠️ Missing API keys or Cloudinary config, using fallback images.');
+                return await this.generateFromFallbacks(roundIndex, setIndex);
             }
         } catch (error) {
             console.error('❌ Error generating picture pair, falling back to static images:', error);
-            return await this.generateFromFallbacks();
+            return await this.generateFromFallbacks(roundIndex, setIndex);
         }
     }
 
-    private async generateFromAPIs() {
+    private async generateFromAPIs(roundIndex: number, setIndex: number) {
         // 1. Generate a search query using GPT-3.5
         const query = await this.generateSearchQuery();
         console.log(`🔍 Generated search query: "${query}"`);
 
         // 2. Fetch a real image from Google
-        const realImage = await this.fetchGoogleImage(query);
-        if (!realImage) {
+        const realImageUrl = await this.fetchGoogleImage(query);
+        if (!realImageUrl) {
             throw new Error('Failed to fetch real image');
         }
-        console.log(`📸 Found real image: ${realImage.substring(0, 50)}...`);
+        console.log(`📸 Found real image: ${realImageUrl.substring(0, 50)}...`);
 
         // 3. Generate an AI image using DALL-E based on the same query
         const aiImageUrl = await this.generateAIImage(query);
@@ -78,18 +86,68 @@ export class PictureContentService {
         }
         console.log(`🎨 Generated AI image: ${aiImageUrl.substring(0, 50)}...`);
 
-        // 4. Save both to database
-        return await this.savePairToDb(realImage, aiImageUrl, query);
+        // 4. Upload to Cloudinary with fixed public IDs to overwrite old images
+        console.log('☁️ Uploading images to Cloudinary...');
+
+        const realPublicId = `daily_game_set_${setIndex}_round_${roundIndex}_real`;
+        const aiPublicId = `daily_game_set_${setIndex}_round_${roundIndex}_ai`;
+
+        const realCloudinaryUrl = await this.uploadToCloudinary(realImageUrl, realPublicId);
+        const aiCloudinaryUrl = await this.uploadToCloudinary(aiImageUrl, aiPublicId);
+
+        if (!realCloudinaryUrl || !aiCloudinaryUrl) {
+            throw new Error('Failed to upload images to Cloudinary');
+        }
+
+        // 5. Save both to database
+        return await this.savePairToDb(realCloudinaryUrl, aiCloudinaryUrl, query);
     }
 
-    private async generateFromFallbacks() {
+    private async uploadToCloudinary(url: string, publicId: string): Promise<string | null> {
+        try {
+            const result = await cloudinary.uploader.upload(url, {
+                public_id: publicId,
+                overwrite: true,
+                invalidate: true, // Invalidate CDN cache
+                resource_type: 'image'
+            });
+            return result.secure_url;
+        } catch (error) {
+            console.error(`❌ Error uploading to Cloudinary (${publicId}):`, error);
+            return null;
+        }
+    }
+
+    private async generateFromFallbacks(roundIndex: number, setIndex: number) {
         // Pick random fallback images
         const realItem = this.fallbackRealImages[Math.floor(Math.random() * this.fallbackRealImages.length)];
         const aiItem = this.fallbackAIImages[Math.floor(Math.random() * this.fallbackAIImages.length)];
 
         console.log(`🔄 Using fallback images: Real="${realItem.query}", AI="${aiItem.query}"`);
 
-        return await this.savePairToDb(realItem.url, aiItem.url, realItem.query);
+        // Even for fallbacks, we should try to upload to Cloudinary if configured, 
+        // to maintain the "replace images" behavior and consistent URL structure.
+        // If Cloudinary is missing, we fall back to the original URLs.
+
+        let realUrl = realItem.url;
+        let aiUrl = aiItem.url;
+
+        if (process.env.CLOUDINARY_CLOUD_NAME) {
+            const realPublicId = `daily_game_set_${setIndex}_round_${roundIndex}_real`;
+            const aiPublicId = `daily_game_set_${setIndex}_round_${roundIndex}_ai`;
+
+            const realCloudinaryUrl = await this.uploadToCloudinary(realItem.url, realPublicId);
+            const aiCloudinaryUrl = await this.uploadToCloudinary(aiItem.url, aiPublicId);
+
+            if (realCloudinaryUrl) realUrl = realCloudinaryUrl;
+            if (aiCloudinaryUrl) aiUrl = aiCloudinaryUrl;
+        }
+
+        return await this.savePairToDb(
+            realUrl,
+            aiUrl,
+            realItem.query
+        );
     }
 
     private async savePairToDb(realImageUrl: string, aiImageUrl: string, query: string) {

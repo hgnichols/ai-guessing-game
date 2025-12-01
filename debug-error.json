@@ -1,0 +1,6 @@
+{
+  "message": "Error validating datasource `db`: the URL must start with the protocol `prisma://` or `prisma+postgres://`",
+  "code": "P6001",
+  "stack": "InvalidDatasourceError: Error validating datasource `db`: the URL must start with the protocol `prisma://` or `prisma+postgres://`\n    at Rl (F:\\Repos\\ai-guessing-game\\server\\node_modules\\@prisma\\client\\runtime\\library.js:110:2006)\n    at $t.getURLAndAPIKey (F:\\Repos\\ai-guessing-game\\server\\node_modules\\@prisma\\client\\runtime\\library.js:111:6234)\n    at F:\\Repos\\ai-guessing-game\\server\\node_modules\\@prisma\\client\\runtime\\library.js:111:2228\n    at $t.start (F:\\Repos\\ai-guessing-game\\server\\node_modules\\@prisma\\client\\runtime\\library.js:111:2567)\n    at Proxy.$connect (F:\\Repos\\ai-guessing-game\\server\\node_modules\\@prisma\\client\\runtime\\library.js:130:4403)\n    at debug (F:\\Repos\\ai-guessing-game\\server\\debug-db.js:9:22)\n    at Object.<anonymous> (F:\\Repos\\ai-guessing-game\\server\\debug-db.js:36:1)\n    at Module._compile (node:internal/modules/cjs/loader:1688:14)\n    at Object..js (node:internal/modules/cjs/loader:1820:10)\n    at Module.load (node:internal/modules/cjs/loader:1423:32)",
+  "name": "InvalidDatasourceError"
+}

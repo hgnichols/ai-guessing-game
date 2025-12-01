@@ -17,6 +17,8 @@ interface StartScreenProps {
   gameDate?: Date;
   textGameStatus: GameStatus;
   pictureGameStatus: GameStatus;
+  hasSavedTextProgress?: boolean;
+  hasSavedPictureProgress?: boolean;
 }
 
 const StartScreen: React.FC<StartScreenProps> = ({
@@ -25,7 +27,9 @@ const StartScreen: React.FC<StartScreenProps> = ({
   isLoading = false,
   gameDate,
   textGameStatus,
-  pictureGameStatus
+  pictureGameStatus,
+  hasSavedTextProgress = false,
+  hasSavedPictureProgress = false,
 }) => {
   return (
     <div className="min-h-screen bg-dark-950 relative overflow-hidden">
@@ -108,7 +112,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                 fullWidth
                 disabled={isLoading}
               >
-                {textGameStatus.played ? "VIEW RESULTS" : "START TEXT CHALLENGE"}
+                {textGameStatus.played ? "VIEW RESULTS" : (hasSavedTextProgress ? "RESUME TEXT CHALLENGE" : "START TEXT CHALLENGE")}
               </Button>
             </div>
           </div>
@@ -162,7 +166,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                 fullWidth
                 disabled={isLoading}
               >
-                {pictureGameStatus.played ? "VIEW RESULTS" : "START VISUAL CHALLENGE"}
+                {pictureGameStatus.played ? "VIEW RESULTS" : (hasSavedPictureProgress ? "RESUME VISUAL CHALLENGE" : "START VISUAL CHALLENGE")}
               </Button>
             </div>
           </div>

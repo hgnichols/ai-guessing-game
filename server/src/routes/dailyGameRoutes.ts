@@ -269,6 +269,10 @@ export function createDailyGameRoutes(
         ...buildNextReleasePayload(),
       });
     } catch (error) {
+      console.error('❌ Error in /today/picture endpoint:', error);
+      if (error instanceof Error) {
+        console.error('Stack:', error.stack);
+      }
       res.status(500).json({ error: (error as Error).message });
     }
   });

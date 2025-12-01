@@ -7,6 +7,7 @@ interface HeaderProps {
   score?: number;
   showDailyAverage?: boolean;
   mode?: 'text' | 'picture';
+  onBack?: () => void;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -15,6 +16,7 @@ const Header: React.FC<HeaderProps> = ({
   score = 0,
   showDailyAverage = false,
   mode = 'text',
+  onBack,
 }) => {
   return (
     <header className="relative bg-gradient-to-r from-dark-900 to-dark-800 border-b border-primary-500/30 shadow-lg">
@@ -25,6 +27,19 @@ const Header: React.FC<HeaderProps> = ({
         <div className="flex flex-col space-y-3 sm:space-y-4 lg:flex-row lg:justify-between lg:items-center lg:space-y-0">
           {/* Left side - Logo and Title */}
           <div className="flex items-center justify-center lg:justify-start space-x-2 sm:space-x-4">
+            {/* Back Button (if provided) */}
+            {onBack && (
+              <button
+                onClick={onBack}
+                className="mr-2 p-2 rounded-lg bg-dark-800/50 hover:bg-dark-700 border border-dark-600 hover:border-primary-500/50 transition-all group"
+                aria-label="Back to Menu"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-dark-300 group-hover:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+              </button>
+            )}
+
             {/* Logo/Icon - smaller on mobile */}
             <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-primary-500 to-primary-700 rounded-lg flex items-center justify-center shadow-neon">
               <div className="w-4 h-4 sm:w-6 sm:h-6 border-2 border-white rounded-sm relative">

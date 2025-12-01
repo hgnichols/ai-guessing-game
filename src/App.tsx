@@ -24,6 +24,9 @@ function GameApp() {
     continueChallengeAfterPopup,
     finishGameFromPopup,
     resetToMenu,
+    resumeGame,
+    hasSavedTextProgress,
+    hasSavedPictureProgress,
   } = useGameState();
 
   const [selectedMode, setSelectedMode] = useState<'text' | 'picture' | null>(null);
@@ -77,14 +80,25 @@ function GameApp() {
 
   const handleStartGame = (mode: 'text' | 'picture') => {
     setSelectedMode(mode);
-    
+
     // Check if already played
     if (mode === 'text' && state.hasPlayedTextToday) {
       return; // renderScreen will handle showing results
     }
-    
+
     if (mode === 'picture' && state.hasPlayedPictureToday) {
       return; // renderScreen will handle showing results
+    }
+
+    // Check for saved progress to resume
+    if (mode === 'text' && hasSavedTextProgress) {
+      resumeGame('text');
+      return;
+    }
+
+    if (mode === 'picture' && hasSavedPictureProgress) {
+      resumeGame('picture');
+      return;
     }
 
     if (mode === 'text') {
@@ -119,6 +133,8 @@ function GameApp() {
             score: state.pictureScore,
             total: state.pictureTotalRounds
           }}
+          hasSavedTextProgress={hasSavedTextProgress}
+          hasSavedPictureProgress={hasSavedPictureProgress}
         />
       );
     }
@@ -131,7 +147,12 @@ function GameApp() {
       // Determine score and total rounds based on mode
       const score = selectedMode === 'text' ? state.textScore : state.pictureScore;
       const totalRounds = selectedMode === 'text' ? state.textTotalRounds : state.pictureTotalRounds;
-      
+
+      // Determine target score based on mode
+      const targetScore = selectedMode === 'picture'
+        ? (state.dailyPictureGameData?.targetScore ?? state.requiredCorrectAnswers)
+        : (state.dailyGameData?.gameSet.challengeTargetScore ?? state.requiredCorrectAnswers);
+
       // Calculate accuracy safely
       const accuracy = totalRounds > 0 ? Math.round((score / totalRounds) * 100) : 0;
 
@@ -145,7 +166,7 @@ function GameApp() {
           onBackToMenu={handleBackToMenu}
           hasPlayedToday={true}
           gameDate={state.gameDate}
-          requiredCorrectAnswers={state.requiredCorrectAnswers}
+          requiredCorrectAnswers={targetScore}
           nextGameAvailableAt={state.nextGameAvailableAt}
           releaseScheduleLabel={state.releaseScheduleLabel}
           releaseTimeZone={state.releaseScheduleTimeZone}
@@ -188,6 +209,7 @@ function GameApp() {
             showChallengeCompletedPopup={state.showChallengeCompletedPopup}
             onContinueChallenge={continueChallengeAfterPopup}
             onFinishGame={finishGameFromPopup}
+            onBackToMenu={handleBackToMenu}
           />
         );
       }
@@ -205,6 +227,7 @@ function GameApp() {
           showChallengeCompletedPopup={state.showChallengeCompletedPopup}
           onContinueChallenge={continueChallengeAfterPopup}
           onFinishGame={finishGameFromPopup}
+          onBackToMenu={handleBackToMenu}
         />
       );
     }
@@ -226,6 +249,8 @@ function GameApp() {
           score: state.pictureScore,
           total: state.pictureTotalRounds
         }}
+        hasSavedTextProgress={hasSavedTextProgress}
+        hasSavedPictureProgress={hasSavedPictureProgress}
       />
     );
   };

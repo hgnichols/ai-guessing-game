@@ -31,8 +31,8 @@ const PictureOption: React.FC<PictureOptionProps> = ({
         >
             <div className="absolute top-4 left-4 z-10">
                 <span className={`inline-block px-3 py-1 text-xs font-mono font-bold rounded-lg tracking-wider uppercase ${position === 'left'
-                        ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-neon'
-                        : 'bg-gradient-to-r from-secondary-500 to-secondary-600 text-white shadow-[0_0_10px_rgba(251,191,36,0.5)]'
+                    ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-neon'
+                    : 'bg-gradient-to-r from-secondary-500 to-secondary-600 text-white shadow-[0_0_10px_rgba(251,191,36,0.5)]'
                     }`}>
                     Image {position === 'left' ? 'A' : 'B'}
                 </span>
@@ -42,7 +42,7 @@ const PictureOption: React.FC<PictureOptionProps> = ({
                 <img
                     src={imageUrl}
                     alt={`Option ${position === 'left' ? 'A' : 'B'}`}
-                    className="w-full h-full object-cover absolute inset-0"
+                    className="w-full h-full object-contain absolute inset-0"
                     loading="lazy"
                 />
             </div>

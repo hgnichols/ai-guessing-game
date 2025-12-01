@@ -785,20 +785,70 @@ export const useGameState = () => {
   }, []);
 
   const resetToMenu = useCallback(() => {
+    // When going back to menu, we don't want to clear the game progress
+    // We just want to reset the UI state so the user sees the menu
     setState(prev => ({
       ...prev,
       gameStarted: false,
       gameFinished: false,
-      currentRound: 0,
-      score: 0,
-      userSelections: [],
-      currentAIText: null,
-      currentHumanText: null,
-      currentPicturePair: null,
+      // Don't reset these, so we can resume
+      // currentRound: 0,
+      // score: 0,
+      // userSelections: [],
+      // currentAIText: null,
+      // currentHumanText: null,
+      // currentPicturePair: null,
     }));
   }, []);
 
-  // Remove selectGameMode function as we no longer have game modes
+  const resumeGame = useCallback((mode: 'text' | 'picture') => {
+    const savedProgress = loadGameProgress();
+    if (!savedProgress || savedProgress.mode !== mode) return;
+
+    // Restore state from saved progress
+    setState(prev => ({
+      ...prev,
+      currentRound: savedProgress.currentRound,
+      score: savedProgress.score,
+      totalRounds: savedProgress.totalRounds,
+      gameStarted: true,
+      gameFinished: false,
+      userSelections: savedProgress.userSelections || [],
+      currentAIText: savedProgress.currentAIText,
+      currentHumanText: savedProgress.currentHumanText,
+      currentPicturePair: savedProgress.currentPicturePair,
+      currentlyPlayingGameSetId: savedProgress.dailyGameSetId,
+      // Ensure we have the correct game data loaded if possible
+      // This might need more robust handling if data is missing, but for now we rely on what's saved
+    }));
+  }, []);
+
+  // Check for saved progress to expose to UI
+  const [hasSavedTextProgress, setHasSavedTextProgress] = useState(false);
+  const [hasSavedPictureProgress, setHasSavedPictureProgress] = useState(false);
+
+  useEffect(() => {
+    // Check if we have saved progress for text game
+    const textProgress = localStorage.getItem(GAME_PROGRESS_KEY_TEXT);
+    if (textProgress) {
+      const parsed = JSON.parse(textProgress);
+      // Only consider it saved if not finished
+      if (parsed.gameStarted && parsed.currentRound < parsed.totalRounds) {
+        setHasSavedTextProgress(true);
+      }
+    }
+
+    // Check if we have saved progress for picture game
+    const pictureProgress = localStorage.getItem(GAME_PROGRESS_KEY_PICTURE);
+    if (pictureProgress) {
+      const parsed = JSON.parse(pictureProgress);
+      if (parsed.gameStarted && parsed.currentRound < parsed.totalRounds) {
+        setHasSavedPictureProgress(true);
+      }
+    }
+  }, [state.gameStarted, state.gameFinished, state.currentRound]); // Re-check when game state changes
+
+
 
   const getAccuracy = useCallback(() => {
     // Defensive check to ensure userSelections is an array
@@ -938,6 +988,9 @@ export const useGameState = () => {
     makePictureSelection,
     resetGame,
     resetToMenu,
+    resumeGame,
+    hasSavedTextProgress,
+    hasSavedPictureProgress,
     getAccuracy,
     isLoading,
     checkForNewContent,

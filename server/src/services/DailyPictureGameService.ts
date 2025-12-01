@@ -22,10 +22,16 @@ export class DailyPictureGameService {
                 },
             });
 
+            // Calculate set index for 5-game rotation (0-4)
+            // Use time value to get day number, then modulo 5
+            const dayNumber = Math.floor(date.getTime() / (1000 * 60 * 60 * 24));
+            const setIndex = dayNumber % 5;
+            console.log(`🔄 Using image set index: ${setIndex} (Day ${dayNumber})`);
+
             // Generate pairs
             for (let i = 0; i < rounds; i++) {
                 console.log(`🖼️ Generating picture pair ${i + 1}/${rounds}...`);
-                const pair = await this.pictureContentService.generatePicturePair();
+                const pair = await this.pictureContentService.generatePicturePair(i, setIndex);
 
                 if (pair) {
                     // Link real image
@@ -51,7 +57,11 @@ export class DailyPictureGameService {
             console.log('✅ Daily picture game set created successfully!');
             return gameSet;
         } catch (error) {
-            console.error('❌ Error generating daily picture game set:', error);
+            console.error('❌ Error generating daily picture game set:', JSON.stringify(error, null, 2));
+            if (error instanceof Error) {
+                console.error('Error message:', error.message);
+                console.error('Error stack:', error.stack);
+            }
             return null;
         }
     }
@@ -71,10 +81,22 @@ export class DailyPictureGameService {
                     lt: tomorrow,
                 },
             },
+            orderBy: {
+                createdAt: 'desc',
+            },
             include: {
                 pictureEntries: {
-                    include: {
-                        pictureEntry: true,
+                    select: {
+                        orderIndex: true,
+                        pictureEntry: {
+                            select: {
+                                id: true,
+                                isAI: true,
+                                originalQuery: true,
+                                searchQuery: true,
+                                // imageUrl is excluded to prevent P5000 error (payload too large)
+                            }
+                        }
                     },
                     orderBy: {
                         orderIndex: 'asc',
@@ -100,8 +122,17 @@ export class DailyPictureGameService {
                     where: { id: newGameSet.id },
                     include: {
                         pictureEntries: {
-                            include: {
-                                pictureEntry: true,
+                            select: {
+                                orderIndex: true,
+                                pictureEntry: {
+                                    select: {
+                                        id: true,
+                                        isAI: true,
+                                        originalQuery: true,
+                                        searchQuery: true,
+                                        // imageUrl is excluded
+                                    }
+                                }
                             },
                             orderBy: {
                                 orderIndex: 'asc',
@@ -138,8 +169,17 @@ export class DailyPictureGameService {
                     where: { id: newSet.id },
                     include: {
                         pictureEntries: {
-                            include: {
-                                pictureEntry: true,
+                            select: {
+                                orderIndex: true,
+                                pictureEntry: {
+                                    select: {
+                                        id: true,
+                                        isAI: true,
+                                        originalQuery: true,
+                                        searchQuery: true,
+                                        // imageUrl is excluded
+                                    }
+                                }
                             },
                             orderBy: {
                                 orderIndex: 'asc',
@@ -177,9 +217,13 @@ export class DailyPictureGameService {
                 const entry1 = entries[i].pictureEntry;
                 const entry2 = entries[i + 1].pictureEntry;
 
+                // Construct image URLs pointing to the new endpoint
+                const entry1WithUrl = { ...entry1, imageUrl: `/api/images/${entry1.id}` };
+                const entry2WithUrl = { ...entry2, imageUrl: `/api/images/${entry2.id}` };
+
                 pairs.push({
                     id: `${entry1.id}-${entry2.id}`,
-                    images: [entry1, entry2], // Frontend will shuffle this or we can shuffle here
+                    images: [entry1WithUrl, entry2WithUrl], // Frontend will shuffle this or we can shuffle here
                 });
             }
         }
