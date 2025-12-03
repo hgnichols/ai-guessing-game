@@ -217,9 +217,11 @@ export class DailyPictureGameService {
                 const entry1 = entries[i].pictureEntry;
                 const entry2 = entries[i + 1].pictureEntry;
 
-                // Construct image URLs pointing to the new endpoint
-                const entry1WithUrl = { ...entry1, imageUrl: `/api/images/${entry1.id}` };
-                const entry2WithUrl = { ...entry2, imageUrl: `/api/images/${entry2.id}` };
+                // Construct image URLs pointing to the backend endpoint
+                // Use absolute URL so frontend on Vercel can fetch from Railway backend
+                const backendUrl = process.env.REACT_APP_API_URL || 'http://localhost:3001';
+                const entry1WithUrl = { ...entry1, imageUrl: `${backendUrl}/api/images/${entry1.id}` };
+                const entry2WithUrl = { ...entry2, imageUrl: `${backendUrl}/api/images/${entry2.id}` };
 
                 pairs.push({
                     id: `${entry1.id}-${entry2.id}`,
