@@ -219,7 +219,7 @@ export class DailyPictureGameService {
 
                 // Construct image URLs pointing to the backend endpoint
                 // Use absolute URL so frontend on Vercel can fetch from Railway backend
-                const backendUrl = process.env.REACT_APP_API_URL || 'http://localhost:3001';
+                const backendUrl = process.env.PUBLIC_URL || 'http://localhost:3001';
                 const entry1WithUrl = { ...entry1, imageUrl: `${backendUrl}/api/images/${entry1.id}` };
                 const entry2WithUrl = { ...entry2, imageUrl: `${backendUrl}/api/images/${entry2.id}` };
 
