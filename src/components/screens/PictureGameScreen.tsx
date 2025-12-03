@@ -4,6 +4,7 @@ import Header from '../layout/Header';
 import PictureOption from '../game/PictureOption';
 import FeedbackMessage from '../game/FeedbackMessage';
 import ChallengeCompletedPopup from '../game/ChallengeCompletedPopup';
+import LoadingSpinner from '../common/LoadingSpinner';
 import { PicturePair } from '../../types';
 
 interface PictureGameScreenProps {
@@ -84,18 +85,7 @@ const PictureGameScreen: React.FC<PictureGameScreenProps> = ({
 
                 <div className="text-center relative z-10">
                     {isLoading ? (
-                        <>
-                            <div className="relative mb-4 sm:mb-6">
-                                <div className="w-12 h-12 sm:w-16 sm:h-16 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                                <div className="absolute inset-0 w-12 h-12 sm:w-16 sm:h-16 border-4 border-secondary-500/30 rounded-full mx-auto animate-pulse"></div>
-                            </div>
-                            <p className="text-primary-300 font-mono tracking-wider uppercase text-sm sm:text-base">Loading Visual Data...</p>
-                            <div className="flex justify-center space-x-1 mt-3 sm:mt-4">
-                                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary-500 rounded-full animate-bounce"></div>
-                                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                            </div>
-                        </>
+                        <LoadingSpinner size="medium" message="Loading Visual Data..." />
                     ) : (
                         <div className="max-w-md mx-auto bg-dark-900/80 border border-red-500/30 rounded-xl p-6 backdrop-blur-sm">
                             <div className="text-4xl mb-4">⚠️</div>
@@ -170,16 +160,7 @@ const PictureGameScreen: React.FC<PictureGameScreenProps> = ({
 
                 {isLoading ? (
                     <div className="text-center py-8 sm:py-12">
-                        <div className="relative mb-4 sm:mb-6">
-                            <div className="w-10 h-10 sm:w-12 sm:h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                            <div className="absolute inset-0 w-10 h-10 sm:w-12 sm:h-12 border-4 border-secondary-500/30 rounded-full mx-auto animate-pulse"></div>
-                        </div>
-                        <p className="text-primary-300 font-mono tracking-wider uppercase text-sm sm:text-base">Processing Next Challenge...</p>
-                        <div className="flex justify-center space-x-1 mt-3 sm:mt-4">
-                            <div className="w-1 h-1 bg-primary-500 rounded-full animate-bounce"></div>
-                            <div className="w-1 h-1 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                            <div className="w-1 h-1 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                        </div>
+                        <LoadingSpinner size="medium" message="Processing Next Challenge..." />
                     </div>
                 ) : (
                     <div className="relative">
