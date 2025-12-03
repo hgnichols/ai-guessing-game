@@ -132,7 +132,7 @@ const PictureGameScreen: React.FC<PictureGameScreenProps> = ({
             <div className="absolute top-0 right-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-primary-500/5 rounded-full blur-3xl animate-pulse-slow"></div>
             <div className="absolute bottom-0 left-1/4 w-48 h-48 sm:w-96 sm:h-96 bg-secondary-500/5 rounded-full blur-3xl animate-pulse-slow" style={{ animationDelay: '1s' }}></div>
 
-            <Header title="AI or Real?" showScore={false} score={score} showDailyAverage mode="picture" onBack={onBackToMenu} />
+            <Header title="AI or Real?" showScore={false} score={score} mode="picture" onBack={onBackToMenu} />
 
             <Container className="relative z-10 px-4 sm:px-6">
                 {/* Sticky Progress Display */}

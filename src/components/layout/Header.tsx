@@ -1,11 +1,9 @@
 import React from 'react';
-import DailyAverageScore from '../common/DailyAverageScore';
 
 interface HeaderProps {
   title?: string;
   showScore?: boolean;
   score?: number;
-  showDailyAverage?: boolean;
   mode?: 'text' | 'picture';
   onBack?: () => void;
 }
@@ -14,7 +12,6 @@ const Header: React.FC<HeaderProps> = ({
   title = 'AI or Human?',
   showScore = false,
   score = 0,
-  showDailyAverage = false,
   mode = 'text',
   onBack,
 }) => {
@@ -58,12 +55,6 @@ const Header: React.FC<HeaderProps> = ({
 
           {/* Right side - Score and Daily Average */}
           <div className="flex flex-col xs:flex-row items-center xs:items-center space-y-2 xs:space-y-0 xs:space-x-2 sm:space-x-4 w-full lg:w-auto">
-            {/* Daily Average Score */}
-            {showDailyAverage && (
-              <div className="w-full xs:w-auto flex-1 xs:flex-none flex justify-center xs:justify-start">
-                <DailyAverageScore mode={mode} className="text-xs sm:text-sm" />
-              </div>
-            )}
 
             {/* Current Score Display */}
             {showScore && (

@@ -42,7 +42,7 @@ const PictureOption: React.FC<PictureOptionProps> = ({
                 <img
                     src={imageUrl}
                     alt={`Option ${position === 'left' ? 'A' : 'B'}`}
-                    className="w-full h-full object-contain absolute inset-0"
+                    className="w-full h-full object-cover absolute inset-0"
                     loading="lazy"
                 />
             </div>

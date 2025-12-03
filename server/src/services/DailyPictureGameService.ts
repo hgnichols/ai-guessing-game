@@ -31,7 +31,7 @@ export class DailyPictureGameService {
             // Generate pairs
             for (let i = 0; i < rounds; i++) {
                 console.log(`🖼️ Generating picture pair ${i + 1}/${rounds}...`);
-                const pair = await this.pictureContentService.generatePicturePair(i, setIndex);
+                const pair = await this.pictureContentService.generatePicturePair(i, setIndex, date);
 
                 if (pair) {
                     // Link real image

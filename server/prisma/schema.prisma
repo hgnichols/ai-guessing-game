@@ -9,6 +9,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model TextEntry {
@@ -115,6 +116,10 @@ model PictureEntry {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Rotation tracking for 5-day cycle
+  setIndex   Int?     // 0-4, representing the 5-day rotation
+  roundIndex Int?     // 0-4, representing the round within a game set
+  
   // Relationship to daily picture game sets
   dailyPictureGameSets DailyPictureGameSetEntry[]
 
