@@ -18,7 +18,7 @@ export class DailyPictureGameService {
             const gameSet = await this.prisma.dailyPictureGameSet.create({
                 data: {
                     date: date,
-                    challengeTargetScore: Math.ceil(rounds * 0.8), // Default to 80% correct to win
+                    challengeTargetScore: Math.ceil(rounds * 0.6), // Default to 60% correct to win
                 },
             });
 
