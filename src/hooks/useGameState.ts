@@ -93,22 +93,28 @@ const saveGameProgress = (state: GameState, mode: 'text' | 'picture'): void => {
   }
 };
 
-const loadGameProgress = (): GameProgress | null => {
+const loadGameProgress = (specificMode?: 'text' | 'picture'): GameProgress | null => {
   try {
-    // Try to load the last played mode first
-    const lastMode = localStorage.getItem(LAST_PLAYED_MODE_KEY);
-    let key = GAME_PROGRESS_KEY_TEXT; // Default to text
+    let key: string;
 
-    if (lastMode === 'picture') {
-      key = GAME_PROGRESS_KEY_PICTURE;
-    } else if (lastMode === 'text') {
-      key = GAME_PROGRESS_KEY_TEXT;
+    if (specificMode) {
+      key = specificMode === 'picture' ? GAME_PROGRESS_KEY_PICTURE : GAME_PROGRESS_KEY_TEXT;
     } else {
-      // If no last mode, check if we have any progress saved
-      if (localStorage.getItem(GAME_PROGRESS_KEY_PICTURE)) {
+      // Try to load the last played mode first
+      const lastMode = localStorage.getItem(LAST_PLAYED_MODE_KEY);
+      key = GAME_PROGRESS_KEY_TEXT; // Default to text
+
+      if (lastMode === 'picture') {
         key = GAME_PROGRESS_KEY_PICTURE;
+      } else if (lastMode === 'text') {
+        key = GAME_PROGRESS_KEY_TEXT;
+      } else {
+        // If no last mode, check if we have any progress saved
+        if (localStorage.getItem(GAME_PROGRESS_KEY_PICTURE)) {
+          key = GAME_PROGRESS_KEY_PICTURE;
+        }
+        // Text is default, so if neither or just text, we use text key
       }
-      // Text is default, so if neither or just text, we use text key
     }
 
     const saved = localStorage.getItem(key);
@@ -332,7 +338,7 @@ export const useGameState = () => {
             pictureScore: pictureGameData?.userResult?.score || 0,
             pictureTotalRounds: pictureGameData?.pairs?.length || 5,
 
-            requiredCorrectAnswers: updatedRequiredCorrectAnswers,
+            requiredCorrectAnswers: prev.gameStarted ? prev.requiredCorrectAnswers : updatedRequiredCorrectAnswers,
 
             nextGameAvailableAt,
             releaseScheduleLabel: releaseScheduleLabel || prev.releaseScheduleLabel,
@@ -401,15 +407,7 @@ export const useGameState = () => {
     fetchGameConfig();
   }, [fetchGameConfig]);
 
-  // Update requiredCorrectAnswers when dailyGameData changes
-  useEffect(() => {
-    if (state.dailyGameData) {
-      setState(prev => ({
-        ...prev,
-        requiredCorrectAnswers: state.dailyGameData!.gameSet.challengeTargetScore
-      }));
-    }
-  }, [state.dailyGameData]);
+
 
   const startDailyGame = useCallback(async () => {
     if (!state.sessionId || !state.dailyGameData || state.hasPlayedTextToday) {
@@ -802,8 +800,16 @@ export const useGameState = () => {
   }, []);
 
   const resumeGame = useCallback((mode: 'text' | 'picture') => {
-    const savedProgress = loadGameProgress();
+    const savedProgress = loadGameProgress(mode);
     if (!savedProgress || savedProgress.mode !== mode) return;
+
+    // Determine required correct answers based on mode
+    let currentRequiredCorrectAnswers = 8;
+    if (mode === 'picture' && state.dailyPictureGameData) {
+      currentRequiredCorrectAnswers = state.dailyPictureGameData.targetScore;
+    } else if (state.dailyGameData) {
+      currentRequiredCorrectAnswers = state.dailyGameData.gameSet.challengeTargetScore;
+    }
 
     // Restore state from saved progress
     setState(prev => ({
@@ -818,6 +824,7 @@ export const useGameState = () => {
       currentHumanText: savedProgress.currentHumanText,
       currentPicturePair: savedProgress.currentPicturePair,
       currentlyPlayingGameSetId: savedProgress.dailyGameSetId,
+      requiredCorrectAnswers: currentRequiredCorrectAnswers,
       // Ensure we have the correct game data loaded if possible
       // This might need more robust handling if data is missing, but for now we rely on what's saved
     }));
