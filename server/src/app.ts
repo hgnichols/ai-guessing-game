@@ -1,4 +1,4 @@
-import express from 'express'; // Force reload
+import express from 'express';
 import cors from 'cors';
 import { PrismaConnection } from './config/prisma';
 import { PrismaTextRepository } from './repositories/PrismaTextRepository';

@@ -1,5 +1,4 @@
 import { Router, Request, Response } from 'express';
-import axios from 'axios';
 import { PrismaClient } from '@prisma/client';
 
 export function createImageRoutes(prisma: PrismaClient): Router {
@@ -9,17 +8,13 @@ export function createImageRoutes(prisma: PrismaClient): Router {
         try {
             const { id } = req.params;
 
-            // Strip extension if present (e.g. "123.png" -> "123")
-            const cleanId = id.split('.')[0];
-            console.log(`🖼️ Image request: id="${id}", cleanId="${cleanId}"`);
-
             const entry = await prisma.pictureEntry.findUnique({
-                where: { id: cleanId },
+                where: { id },
                 select: { imageUrl: true }
             });
 
             if (!entry || !entry.imageUrl) {
-                res.status(404).send(`Image not found: ${cleanId} (original: ${id})`);
+                res.status(404).send('Image not found');
                 return;
             }
 
@@ -41,32 +36,8 @@ export function createImageRoutes(prisma: PrismaClient): Router {
                 res.setHeader('Cache-Control', 'public, max-age=31536000'); // Cache for 1 year
                 res.send(buffer);
             } else {
-                // Proxy the image
-                try {
-                    const response = await axios({
-                        method: 'get',
-                        url: imageUrl,
-                        responseType: 'stream',
-                        headers: {
-                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-                        }
-                    });
-
-                    // Forward content type
-                    if (response.headers['content-type']) {
-                        res.setHeader('Content-Type', response.headers['content-type']);
-                    }
-
-                    // Cache for 1 day
-                    res.setHeader('Cache-Control', 'public, max-age=86400');
-
-                    // Pipe the image stream to the response
-                    response.data.pipe(res);
-                } catch (proxyError) {
-                    console.error('Error proxying image:', proxyError);
-                    // Fallback to redirect if proxy fails
-                    res.redirect(imageUrl);
-                }
+                // It's a regular URL, redirect
+                res.redirect(imageUrl);
             }
         } catch (error) {
             console.error('Error serving image:', error);
