@@ -1,4 +1,4 @@
-import express from 'express';
+import express from 'express'; // Force reload
 import cors from 'cors';
 import { PrismaConnection } from './config/prisma';
 import { PrismaTextRepository } from './repositories/PrismaTextRepository';
@@ -80,6 +80,15 @@ export class App {
     this.app.use('/api/game-config', createGameConfigRoutes(PrismaConnection.getInstance().getClient()));
     this.app.use('/api/player-stats', createPlayerStatsRoutes(PrismaConnection.getInstance().getClient()));
     this.app.use('/api/images', createImageRoutes(PrismaConnection.getInstance().getClient()));
+
+    // Debug endpoint to check configuration (remove in production later if needed)
+    this.app.get('/api/debug/config', (_req, res) => {
+      res.json({
+        publicUrl: process.env.PUBLIC_URL,
+        nodeEnv: process.env.NODE_ENV,
+        port: process.env.PORT
+      });
+    });
 
     // 404 handler
     this.app.use('*', (_req, res) => {

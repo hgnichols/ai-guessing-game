@@ -29,7 +29,7 @@ async function verifyProxyHttp() {
         console.log(`✅ Image URL from API: ${imageUrl}`);
 
         // Construct the proxy URL manually to be sure
-        const proxyUrl = `${BASE_URL}/images/${imageId}`;
+        const proxyUrl = `${BASE_URL}/images/${imageId}.png`;
         console.log(`🚀 Requesting proxy URL: ${proxyUrl}`);
 
         const imageResponse = await axios.get(proxyUrl, {

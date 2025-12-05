@@ -9,13 +9,17 @@ export function createImageRoutes(prisma: PrismaClient): Router {
         try {
             const { id } = req.params;
 
+            // Strip extension if present (e.g. "123.png" -> "123")
+            const cleanId = id.split('.')[0];
+            console.log(`🖼️ Image request: id="${id}", cleanId="${cleanId}"`);
+
             const entry = await prisma.pictureEntry.findUnique({
-                where: { id },
+                where: { id: cleanId },
                 select: { imageUrl: true }
             });
 
             if (!entry || !entry.imageUrl) {
-                res.status(404).send('Image not found');
+                res.status(404).send(`Image not found: ${cleanId} (original: ${id})`);
                 return;
             }
 
