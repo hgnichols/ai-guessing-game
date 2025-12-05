@@ -62,6 +62,7 @@ interface GameProgress {
   gameDate?: string;
   // Track which mode was being played
   mode?: 'text' | 'picture';
+  requiredCorrectAnswers?: number;
 }
 
 const saveGameProgress = (state: GameState, mode: 'text' | 'picture'): void => {
@@ -81,7 +82,8 @@ const saveGameProgress = (state: GameState, mode: 'text' | 'picture'): void => {
     currentPicturePair: state.currentPicturePair,
     dailyGameSetId: state.currentlyPlayingGameSetId,
     gameDate: state.gameDate?.toISOString(),
-    mode: mode
+    mode: mode,
+    requiredCorrectAnswers: state.requiredCorrectAnswers
   };
 
   try {
@@ -183,7 +185,9 @@ export const useGameState = () => {
 
           // Determine required correct answers based on mode
           let currentRequiredCorrectAnswers = 8;
-          if (savedProgress.mode === 'picture' && state.dailyPictureGameData) {
+          if (savedProgress.requiredCorrectAnswers) {
+            currentRequiredCorrectAnswers = savedProgress.requiredCorrectAnswers;
+          } else if (savedProgress.mode === 'picture' && state.dailyPictureGameData) {
             currentRequiredCorrectAnswers = state.dailyPictureGameData.targetScore;
           } else if (state.dailyGameData) {
             currentRequiredCorrectAnswers = state.dailyGameData.gameSet.challengeTargetScore;
@@ -805,7 +809,9 @@ export const useGameState = () => {
 
     // Determine required correct answers based on mode
     let currentRequiredCorrectAnswers = 8;
-    if (mode === 'picture' && state.dailyPictureGameData) {
+    if (savedProgress.requiredCorrectAnswers) {
+      currentRequiredCorrectAnswers = savedProgress.requiredCorrectAnswers;
+    } else if (mode === 'picture' && state.dailyPictureGameData) {
       currentRequiredCorrectAnswers = state.dailyPictureGameData.targetScore;
     } else if (state.dailyGameData) {
       currentRequiredCorrectAnswers = state.dailyGameData.gameSet.challengeTargetScore;

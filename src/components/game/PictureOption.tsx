@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Card from '../common/Card';
+import LoadingSpinner from '../common/LoadingSpinner';
 
 interface PictureOptionProps {
     imageUrl: string;
@@ -16,10 +17,16 @@ const PictureOption: React.FC<PictureOptionProps> = ({
     onSelect,
     disabled,
 }) => {
+    const [isLoading, setIsLoading] = useState(true);
+
     // Simple click handler without delays or state
     const handleClick = () => {
         if (disabled) return;
         onSelect(isAI);
+    };
+
+    const handleImageLoad = () => {
+        setIsLoading(false);
     };
 
     // Transform URL to use proxy if it's from the Railway backend
@@ -45,12 +52,19 @@ const PictureOption: React.FC<PictureOptionProps> = ({
                 </span>
             </div>
 
-            <div className="flex-grow relative w-full h-full min-h-[300px] bg-dark-900">
+            <div className="flex-grow relative w-full h-full min-h-[300px] bg-dark-900 flex items-center justify-center">
+                {isLoading && (
+                    <div className="absolute inset-0 flex items-center justify-center z-0">
+                        <LoadingSpinner size="large" message="" />
+                    </div>
+                )}
                 <img
                     src={displayUrl}
                     alt={`Option ${position === 'left' ? 'A' : 'B'}`}
-                    className="w-full h-full object-cover absolute inset-0"
+                    className={`w-full h-full object-cover absolute inset-0 transition-opacity duration-300 ${isLoading ? 'opacity-0' : 'opacity-100'
+                        }`}
                     loading="lazy"
+                    onLoad={handleImageLoad}
                 />
             </div>
         </Card>
