@@ -4,8 +4,15 @@ import { DailyGameSet, DailyGameData, CreateDailyGameSetDto, UserGameResult, Cre
 import { ContentGenerationService } from './ContentGenerationService';
 import { buildNextReleasePayload } from '../config/scheduleConfig';
 
+interface CacheEntry {
+  value: number;
+  timestamp: number;
+}
+
 export class DailyGameService {
   private contentGenerationService: ContentGenerationService;
+  private dailyAverageCache: CacheEntry | null = null;
+  private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
   constructor(
     private dailyGameSetRepository: IDailyGameSetRepository,
@@ -24,7 +31,7 @@ export class DailyGameService {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     let gameData = await this.dailyGameSetRepository.getLatestDailyGameDataByDate(today);
-    
+
     // If no game set exists for today, create one
     if (!gameData) {
       console.log('No game data found for today, creating new game set...');
@@ -32,7 +39,7 @@ export class DailyGameService {
       if (gameSet) {
         console.log('Game set created, fetching game data...');
         gameData = await this.dailyGameSetRepository.getLatestDailyGameDataByDate(today);
-        
+
         // If we still can't get game data after creating a set, there's a serious issue
         if (!gameData) {
           console.error('Failed to get game data even after creating new game set for today');
@@ -69,10 +76,10 @@ export class DailyGameService {
     try {
       console.log('🚀 Generating fresh content for new game set...');
       console.log(`📋 Using config: ${contentPairCount} content pairs`);
-      
+
       // Generate content pairs based on configuration parameters
       const { humanTexts, aiTexts } = await this.contentGenerationService.generateContentPairs(contentPairCount);
-      
+
       if (humanTexts.length < contentPairCount || aiTexts.length < contentPairCount) {
         throw new Error(`Failed to generate sufficient content pairs for daily game set. Expected: ${contentPairCount}, Got: ${humanTexts.length} human, ${aiTexts.length} AI`);
       }
@@ -97,7 +104,7 @@ export class DailyGameService {
 
       const gameSet = await this.dailyGameSetRepository.createDailyGameSet(createDto);
       console.log('🎮 Daily game set created successfully!');
-      
+
       return gameSet;
     } catch (error) {
       console.error('❌ Error generating daily game set:', error);
@@ -171,7 +178,7 @@ export class DailyGameService {
   }> {
     // This would require additional repository methods, but for now return basic info
     const latestGameSetDate = await this.dailyGameSetRepository.getLatestGameSetDate();
-    
+
     return {
       totalGameSets: 0, // Would need additional query
       latestGameSetDate,
@@ -188,14 +195,14 @@ export class DailyGameService {
   async hasNewContentForUser(sessionId: string): Promise<boolean> {
     // Use the same logic as getLatestGameData to get today's game data
     const latestGameData = await this.getLatestGameData(sessionId);
-    
+
     if (!latestGameData) {
       return false; // No game data available
     }
-    
+
     // Check if user has already played this specific game set
     const userResult = await this.dailyGameSetRepository.getUserGameResult(sessionId, latestGameData.gameSet.id);
-    
+
     // New content is available if there's a latest game set but no user result for it
     return userResult === null;
   }
@@ -203,8 +210,32 @@ export class DailyGameService {
   async getDailyAverageScore(date?: Date): Promise<number | null> {
     const targetDate = date || new Date();
     targetDate.setHours(0, 0, 0, 0);
-    
-    return await this.dailyGameSetRepository.getDailyAverageScore(targetDate);
+
+    // Check cache if no specific date is provided (assuming we mostly care about today's average)
+    // or if the requested date is today
+    const isToday = targetDate.getTime() === new Date().setHours(0, 0, 0, 0);
+
+    if (isToday && this.dailyAverageCache) {
+      const now = Date.now();
+      if (now - this.dailyAverageCache.timestamp < this.CACHE_TTL) {
+        console.log(`📦 Returning cached daily average score (text): ${this.dailyAverageCache.value}`);
+        return this.dailyAverageCache.value;
+      }
+    }
+
+    console.log(`📊 Calculating daily average score for text game on ${targetDate.toISOString()}...`);
+
+    const averageScore = await this.dailyGameSetRepository.getDailyAverageScore(targetDate);
+
+    // Update cache if it's for today and we got a valid score
+    if (isToday && averageScore !== null) {
+      this.dailyAverageCache = {
+        value: averageScore,
+        timestamp: Date.now()
+      };
+    }
+
+    return averageScore;
   }
 
   async getTodayAverageScore(): Promise<number | null> {

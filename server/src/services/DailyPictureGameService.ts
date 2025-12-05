@@ -1,9 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 import { PictureContentService } from './PictureContentService';
 
+interface CacheEntry {
+    value: number;
+    timestamp: number;
+}
+
 export class DailyPictureGameService {
     private prisma: PrismaClient;
     private pictureContentService: PictureContentService;
+    private dailyAverageCache: CacheEntry | null = null;
+    private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
     constructor(prisma: PrismaClient) {
         this.prisma = prisma;
@@ -256,6 +263,18 @@ export class DailyPictureGameService {
         const targetDate = date || new Date();
         targetDate.setHours(0, 0, 0, 0);
 
+        // Check cache if no specific date is provided (assuming we mostly care about today's average)
+        // or if the requested date is today
+        const isToday = targetDate.getTime() === new Date().setHours(0, 0, 0, 0);
+
+        if (isToday && this.dailyAverageCache) {
+            const now = Date.now();
+            if (now - this.dailyAverageCache.timestamp < this.CACHE_TTL) {
+                console.log(`📦 Returning cached daily average score: ${this.dailyAverageCache.value}`);
+                return this.dailyAverageCache.value;
+            }
+        }
+
         console.log(`📊 Calculating daily average score for picture game on ${targetDate.toISOString()}...`);
 
         // Get all game sets for the specified date (handling potential duplicates)
@@ -298,9 +317,18 @@ export class DailyPictureGameService {
         // Calculate the average score
         const totalScore = userResults.reduce((sum, result) => sum + result.score, 0);
         const averageScore = totalScore / userResults.length;
+        const roundedScore = Math.round(averageScore * 100) / 100;
 
         console.log(`Total score: ${totalScore}, Average: ${averageScore}`);
 
-        return Math.round(averageScore * 100) / 100; // Round to 2 decimal places
+        // Update cache if it's for today
+        if (isToday) {
+            this.dailyAverageCache = {
+                value: roundedScore,
+                timestamp: Date.now()
+            };
+        }
+
+        return roundedScore; // Round to 2 decimal places
     }
 }
