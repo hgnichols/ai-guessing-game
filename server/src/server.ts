@@ -31,6 +31,8 @@ const config: AppConfig = {
           // Default fallbacks - these patterns will match any Vercel deployment
           /^https:\/\/.*\.vercel\.app$/,
           /^https:\/\/.*-.*\.vercel\.app$/,
+          // Discord Activity URLs
+          /^https:\/\/.*\.discordsays\.com$/,
           // Current production URLs
           'https://ai-guessing-game-nine.vercel.app',
         ]
