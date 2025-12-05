@@ -53,6 +53,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/proxy/images/(.*)",
+      "destination": "https://ai-guessing-game-production.up.railway.app/api/images/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

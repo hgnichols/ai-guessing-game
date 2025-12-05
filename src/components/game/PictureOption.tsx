@@ -22,6 +22,13 @@ const PictureOption: React.FC<PictureOptionProps> = ({
         onSelect(isAI);
     };
 
+    // Transform URL to use proxy if it's from the Railway backend
+    // This avoids CSP issues in Discord Activity
+    const displayUrl = imageUrl.replace(
+        'https://ai-guessing-game-production.up.railway.app/api/images',
+        '/api/proxy/images'
+    );
+
     return (
         <Card
             onClick={handleClick}
@@ -40,7 +47,7 @@ const PictureOption: React.FC<PictureOptionProps> = ({
 
             <div className="flex-grow relative w-full h-full min-h-[300px] bg-dark-900">
                 <img
-                    src={imageUrl}
+                    src={displayUrl}
                     alt={`Option ${position === 'left' ? 'A' : 'B'}`}
                     className="w-full h-full object-cover absolute inset-0"
                     loading="lazy"
