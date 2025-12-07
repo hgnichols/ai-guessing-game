@@ -60,7 +60,7 @@ export class App {
     this.textService = new TextService(textRepository);
     this.dailyGameService = new DailyGameService(dailyGameSetRepository, textRepository);
     this.dailyPictureGameService = new DailyPictureGameService(prismaClient);
-    this.schedulerService = new SchedulerService(this.dailyGameService, prismaClient);
+    this.schedulerService = new SchedulerService(this.dailyGameService, this.dailyPictureGameService, prismaClient);
   }
 
   private setupRoutes(): void {
