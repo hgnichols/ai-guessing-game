@@ -56,8 +56,6 @@ export class SchedulerService {
       return;
     }
 
-    // Note: node-cron doesn't have a global destroy method
-    // Individual tasks would need to be stored and destroyed
     this.isRunning = false;
     console.log('Scheduler stopped');
   }
@@ -70,16 +68,16 @@ export class SchedulerService {
       const config = await this.gameConfigService.getConfig();
       console.log(`📋 Using config from database: ${config.contentPairCount} content pairs, target score: ${config.challengeTargetScore}`);
 
-      // Create new game set for tomorrow using configuration from database
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      tomorrow.setHours(0, 0, 0, 0);
+      // Create new game set for target date (start of the day for the cron job)
+      // When the cron runs at midnight ET, "new Date()" is effectively the start of that day.
+      const targetDate = new Date();
+      targetDate.setHours(0, 0, 0, 0);
 
-      console.log(`📅 Generating game set for: ${tomorrow.toDateString()}`);
+      console.log(`📅 Generating game set for: ${targetDate.toDateString()}`);
 
       // Generate Text Game
       const gameSet = await this.dailyGameService.generateDailyGameSet(
-        tomorrow,
+        targetDate,
         config.contentPairCount,
         config.challengeTargetScore
       );
@@ -88,14 +86,14 @@ export class SchedulerService {
         console.log(`✅ Created new TEXT game set for ${gameSet.date.toISOString()}`);
         console.log(`🎮 Game set ID: ${gameSet.id}`);
         console.log(`📝 Total entries: ${gameSet.textEntries?.length || 0}`);
-        console.log(`🎯 Target score: ${gameSet.challengeTargetScore}`);
+        console.log(`� Target score: ${gameSet.challengeTargetScore}`);
       } else {
         console.error('❌ Failed to create new TEXT game set');
       }
 
       // Generate Picture Game
-      console.log(`🖼️ Generating PICTURE game set for: ${tomorrow.toDateString()}`);
-      const pictureGameSet = await this.dailyPictureGameService.generateDailyPictureGameSet(tomorrow);
+      console.log(`🖼️ Generating PICTURE game set for: ${targetDate.toDateString()}`);
+      const pictureGameSet = await this.dailyPictureGameService.generateDailyPictureGameSet(targetDate);
 
       if (pictureGameSet) {
         console.log(`✅ Created new PICTURE game set for ${pictureGameSet.date.toISOString()}`);
@@ -104,7 +102,7 @@ export class SchedulerService {
         console.error('❌ Failed to create new PICTURE game set');
       }
 
-      console.log('🎉 Daily content generation completed successfully');
+      console.log('�🎉 Daily content generation completed successfully');
     } catch (error) {
       console.error('❌ Error during daily content generation:', error);
     }
