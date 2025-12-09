@@ -1,6 +1,5 @@
 import * as cron from 'node-cron';
-import { DailyGameService } from './DailyGameService';
-import { DailyPictureGameService } from './DailyPictureGameService';
+
 import { GameConfigService } from './GameConfigService';
 import { PrismaClient } from '@prisma/client';
 import {
@@ -8,20 +7,16 @@ import {
   DAILY_RELEASE_DISPLAY_LABEL,
   DAILY_RELEASE_TIMEZONE,
 } from '../config/scheduleConfig';
+import { exec } from 'child_process';
+import * as path from 'path';
 
 export class SchedulerService {
-  private dailyGameService: DailyGameService;
-  private dailyPictureGameService: DailyPictureGameService;
   private gameConfigService: GameConfigService;
   private isRunning: boolean = false;
 
   constructor(
-    dailyGameService: DailyGameService,
-    dailyPictureGameService: DailyPictureGameService,
     prisma: PrismaClient
   ) {
-    this.dailyGameService = dailyGameService;
-    this.dailyPictureGameService = dailyPictureGameService;
     this.gameConfigService = GameConfigService.getInstance(prisma);
   }
 
@@ -62,49 +57,33 @@ export class SchedulerService {
 
   async generateDailyContent(): Promise<void> {
     try {
-      console.log('🚀 Starting daily content generation with fresh scraped content...');
+      console.log('🚀 Starting daily content generation via script...');
 
       // Get configuration from database
       const config = await this.gameConfigService.getConfig();
       console.log(`📋 Using config from database: ${config.contentPairCount} content pairs, target score: ${config.challengeTargetScore}`);
 
-      // Create new game set for target date (start of the day for the cron job)
-      // When the cron runs at midnight ET, "new Date()" is effectively the start of that day.
-      const targetDate = new Date();
-      targetDate.setHours(0, 0, 0, 0);
+      // Execute the script as a child process
+      const scriptPath = path.resolve(process.cwd(), 'create-new-game-set.js');
+      const command = `node "${scriptPath}" --content-pairs ${config.contentPairCount} --target-score ${config.challengeTargetScore}`;
 
-      console.log(`📅 Generating game set for: ${targetDate.toDateString()}`);
+      console.log(`Executing command: ${command}`);
 
-      // Generate Text Game
-      const gameSet = await this.dailyGameService.generateDailyGameSet(
-        targetDate,
-        config.contentPairCount,
-        config.challengeTargetScore
-      );
+      // Using exec to run the node command
+      exec(command, (error, stdout, stderr) => {
+        if (error) {
+          console.error(`❌ Error executing script: ${error.message}`);
+          return;
+        }
+        if (stderr) {
+          console.error(`Script stderr: ${stderr}`);
+        }
+        console.log(`Script stdout: \n${stdout}`);
+        console.log('🎉 Daily content generation script completed');
+      });
 
-      if (gameSet) {
-        console.log(`✅ Created new TEXT game set for ${gameSet.date.toISOString()}`);
-        console.log(`🎮 Game set ID: ${gameSet.id}`);
-        console.log(`📝 Total entries: ${gameSet.textEntries?.length || 0}`);
-        console.log(`� Target score: ${gameSet.challengeTargetScore}`);
-      } else {
-        console.error('❌ Failed to create new TEXT game set');
-      }
-
-      // Generate Picture Game
-      console.log(`🖼️ Generating PICTURE game set for: ${targetDate.toDateString()}`);
-      const pictureGameSet = await this.dailyPictureGameService.generateDailyPictureGameSet(targetDate);
-
-      if (pictureGameSet) {
-        console.log(`✅ Created new PICTURE game set for ${pictureGameSet.date.toISOString()}`);
-        console.log(`🎮 Game set ID: ${pictureGameSet.id}`);
-      } else {
-        console.error('❌ Failed to create new PICTURE game set');
-      }
-
-      console.log('�🎉 Daily content generation completed successfully');
     } catch (error) {
-      console.error('❌ Error during daily content generation:', error);
+      console.error('❌ Error triggering daily content generation script:', error);
     }
   }
 
